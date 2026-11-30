@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>聖誕劇場 會友</title>
+<!--
+  會友票的 QR 網址：https://glorymissioninternational.github.io/xmas2026/m/
+  這個網址會印在紙本票券上，之後不能改。所有會友票都是同一個 QR。
+  會友自己用手機相機掃：
+    - 活動前：隨機祝福語（每次不同）
+    - 每場開場前 1 小時起到當天結束：「會友通過」（不顯示祝福語）
+  工作人員的掃描頁掃到這個網址，不受時間影響，一律「會友通過」並計數（掃描頁另外做）。
+  待 Eamonn 決定：祝福語要用聖經經文還是祝福小卡類的句子。下面 BLESSINGS 先放 Eamonn 舉過的兩句當暫時內容。
+  待確認：「開場前 1 小時」是艾蒙定的，開放入場時間確定後再對一次。
+-->
+<style>
+  :root { --bg: #f6f4f0; --fg: #2a2f36; --muted: #6b7280;
+    --font: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #16191d; --fg: #eceae6; --muted: #a3a9b1; color-scheme: dark; } }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--fg); font: 17px/1.7 var(--font); min-height: 100vh; display: grid; place-items: center;
+    padding: 24px max(16px, env(safe-area-inset-right)) 24px max(16px, env(safe-area-inset-left)); box-sizing: border-box; }
+  .card { max-width: 420px; width: 100%; text-align: center; border-radius: 24px; padding: 44px 24px; color: #fff; }
+  .bless { background: linear-gradient(160deg, #4f6578 0%, #6b8299 55%, #d4c3a3 100%); }
+  .pass { background: linear-gradient(160deg, #2f7d55 0%, #3f9a6b 100%); }
+  .icon { font-size: 3.4rem; }
+  .big { font-size: 2.1rem; font-weight: 700; margin: 10px 0; letter-spacing: .06em; }
+  .note { background: rgba(255,255,255,.16); border-radius: 14px; padding: 12px; margin-top: 20px; font-size: .95rem; }
+  p { margin: 6px 0; }
+</style>
+</head>
+<body>
+  <div id="v-bless" class="card bless" hidden>
+    <div class="icon">🎄</div>
+    <div id="bless-text" class="big"></div>
+    <p>聖誕劇場見！</p>
+    <div class="note">12/25（五）晚上 7:30｜12/26（六）晚上 6:30<br>當天請把這張票給門口的工作人員掃描</div>
+  </div>
+  <div id="v-pass" class="card pass" hidden>
+    <div class="icon">✅</div>
+    <div class="big">會友通過</div>
+    <p id="pass-when"></p>
+  </div>
+<script>
+"use strict";
+const BLESSINGS = ["歡迎回家", "耶穌愛你"];   // 暫時內容，待 Eamonn 定祝福語
+// 每場開場前 1 小時起到當天 23:59 顯示「會友通過」（台灣時間）
+const WINDOWS = [
+  { from: "2026-12-25T18:30:00+08:00", to: "2026-12-25T23:59:59+08:00", label: "12/25（五）晚上 7:30 場" },
+  { from: "2026-12-26T17:30:00+08:00", to: "2026-12-26T23:59:59+08:00", label: "12/26（六）晚上 6:30 場" },
+];
+// 測試用：網址加 ?now=2026-12-25T19:00:00%2B08:00 可以假裝是那個時間
+const q = new URLSearchParams(location.search).get("now");
+const now = q ? new Date(q) : new Date();
+const win = WINDOWS.find(w => now >= new Date(w.from) && now <= new Date(w.to));
+if (win) {
+  document.getElementById("pass-when").textContent = win.label;
+  document.getElementById("v-pass").hidden = false;
+} else {
+  document.getElementById("bless-text").textContent = BLESSINGS[Math.floor(Math.random() * BLESSINGS.length)];
+  document.getElementById("v-bless").hidden = false;
+}
+</script>
+</body>
+</html>
