@@ -140,11 +140,23 @@ if (/Line\//i.test(navigator.userAgent)) {
 
 // ---- 資料 ----
 let pin = load(SKEY.pin, ""), device = load(SKEY.device, "");
-let people = new Map(), checks = load(SKEY.checks, []), queue = load(SKEY.queue, []), next = load(SKEY.next, 2);
-function setPeople(arr) { people = new Map(arr.map(r => [r[0], { name: r[1], session: r[2], phone: r[3] }])); save(SKEY.people, arr); }
+// 2026-12-01 改版：場次可以複選（「12/25、12/26」）；報到紀錄寫在試算表「報名」最後一欄，每筆「場次｜時間｜手機名字｜燈號」
+// checks＝每筆報到 [代碼, 場次, 時間, 手機名字, 燈號]；server＝試算表上已經有的；queue＝本機還沒送出的
+let people = new Map(), server = load(SKEY.checks, []), queue = load(SKEY.queue, []), members = load(SKEY.next, { "12/25": 0, "12/26": 0 });
+let checks = [];
+function setPeople(arr) { people = new Map(arr.map(r => [r[0], { name: r[1], sessions: String(r[2]).split(/[、,]/), session: r[2], phone: r[3] }])); save(SKEY.people, arr); }
 setPeople(load(SKEY.people, []));
-const stamp = () => { const d = new Date(), p = n => String(n).padStart(2, "0"); return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds()); };
-const hhmm = s => String(s).slice(11, 16);
+function parseServer(list) {   // [[代碼, "12/25｜19:05｜1號機｜綠；…"]] → 一筆一筆
+  const out = [];
+  list.forEach(([code, text]) => String(text).split("；").forEach(e => { const f = e.split("｜"); if (f[0]) out.push([code, f[0], f[1] || "", f[2] || "", f[3] || ""]); }));
+  return out;
+}
+function rebuild() {
+  checks = server.concat(queue.filter(q => q.code !== "MEMBER").map(q => [q.code, q.session, q.time, q.device, q.light]));
+}
+rebuild();
+const stamp = () => new Date().toTimeString().slice(0, 5);
+const hhmm = s => String(s).slice(0, 5);
 
 async function api(body) {
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 25000);
@@ -168,8 +180,8 @@ async function downloadRoster(showErrTo) {
   const r = await api({ action: "roster", pin });
   if (!r.ok) throw Object.assign(new Error(r.error), { pinError: r.pinError });
   setPeople(r.people);
-  checks = r.checkins.concat(queue.map(q => [q.code, q.session, q.scannedAt, q.device, q.light]));
-  next = r.next; save(SKEY.checks, checks); save(SKEY.next, next);
+  server = parseServer(r.checkins); members = r.members;
+  save(SKEY.checks, server); save(SKEY.next, members); rebuild();
   $("foot").textContent = "名單 " + people.size + " 人，" + new Date().toLocaleTimeString("zh-TW", { hour12: false }) + " 更新";
   updateStats();
 }
@@ -209,11 +221,11 @@ async function sync() {
   if (syncing) return; syncing = true;
   const batch = queue.slice(0, 200);
   try {
-    const r = await api({ action: "checkin", pin, since: next, records: batch });
+    const r = await api({ action: "checkin", pin, records: batch });
     if (!r.ok) { setSync(r.pinError ? "⚠️ PIN 錯誤，請登出重新輸入（" + queue.length + " 筆先存在手機）" : "⚠️ " + r.error, true); syncing = false; return; }
     queue = queue.slice(batch.length); save(SKEY.queue, queue);
-    r.checkins.forEach(c => checks.push(c)); next = r.next;
-    save(SKEY.checks, checks); save(SKEY.next, next);
+    server = parseServer(r.checkins); members = r.members;
+    save(SKEY.checks, server); save(SKEY.next, members); rebuild();
     setSync(queue.length ? "⏳ 還有 " + queue.length + " 筆待送" : "✅ 已同步", !!queue.length);
     updateStats();
   } catch (e) {
@@ -224,9 +236,8 @@ async function sync() {
 function setSync(t, warn) { $("sync").textContent = t; $("sync").className = "sync" + (warn ? " warn" : ""); }
 
 function record(code, light) {
-  const rec = { code, session: session(), light, device, scannedAt: stamp() };
-  queue.push(rec); save(SKEY.queue, queue);
-  checks.push([rec.code, rec.session, rec.scannedAt, rec.device, rec.light]); save(SKEY.checks, checks);
+  const rec = { code, session: session(), light, device, time: stamp() };
+  queue.push(rec); save(SKEY.queue, queue); rebuild();
   setSync("⏳ 還有 " + queue.length + " 筆待送", true);
 }
 
@@ -245,10 +256,10 @@ function judge(raw, source) {
   const today = hist.find(c => c[1] === s);
   if (today) return show("warn", "🟡 " + p.name, "今天 " + hhmm(today[2]) + " 已在 " + today[3] + " 報到\n請看有沒有貼紙", p.name);
   const before = hist.find(c => c[1] !== s);
+  // 兩場都有報名的人，第二場來是正常的 → 綠燈（2026-12-01 場次改複選）
+  if (p.sessions.includes(s)) { record(code, "綠"); return show("ok", "🟢 " + p.name, before ? "兩場都有報名，歡迎再來！" : "歡迎！", p.name); }
   if (before) { record(code, "黃-第2次"); return show("warn", "🟡 " + p.name, "已於 " + before[1] + " 報到，這是第 2 次入場", p.name); }
-  if (p.session !== s) { record(code, "黃-別場"); return show("warn", "🟡 " + p.name, "原報名 " + p.session + " 場，放行", p.name); }
-  record(code, "綠");
-  show("ok", "🟢 " + p.name, "歡迎！", p.name);
+  record(code, "黃-別場"); show("warn", "🟡 " + p.name, "原報名 " + p.session + " 場，放行", p.name);
 }
 
 let busy = false, audioCtx = null;
@@ -276,8 +287,8 @@ function buzz(p) { try { navigator.vibrate && navigator.vibrate(p); } catch (e) 
 function updateStats() {
   const s = session();
   $("st-in").textContent = new Set(checks.filter(c => c[1] === s && c[0] !== "MEMBER").map(c => c[0])).size;
-  $("st-mem").textContent = checks.filter(c => c[1] === s && c[0] === "MEMBER").length;
-  $("st-me").textContent = checks.filter(c => c[1] === s && c[3] === device).length;
+  $("st-mem").textContent = (members[s] || 0) + queue.filter(q => q.code === "MEMBER" && q.session === s).length;
+  $("st-me").textContent = checks.filter(c => c[1] === s && c[3] === device).length + queue.filter(q => q.code === "MEMBER" && q.session === s).length;
 }
 function renderLog() { $("log").innerHTML = ""; recent.forEach(t => { const li = document.createElement("li"); li.textContent = t; $("log").append(li); }); }
 
