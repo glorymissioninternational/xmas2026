@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1d2420">
+<title>聖誕劇場 掃碼報到</title>
+<!--
+  工作人員掃描頁（2026-11-30 第一版，接測試後台）
+  網址：https://glorymissioninternational.github.io/xmas2026/scan/ （不印在票上，只發給工作人員）
+  規則（規格草稿第 4 節）：
+    🟢 第一次報到、而且是報名的那一場
+    🟡 都放行：同一天重複掃／來的不是報名的場次／之前的場次看過了（第 2 次入場）
+    🔴 查無此碼；掃到新朋友票（索票用的 QR）
+    會友票 → 「會友通過」，計入這一場的會友人數（不顯示祝福語）
+  做法：
+    - 輸入 PIN 才能下載名單（PIN 由 Eamonn 填在試算表「設定」分頁 B1，不寫在這個公開網頁裡）
+    - 名單存在手機裡，斷網也能掃；報到紀錄先存手機，每 5 秒分批送回試算表，同時帶回別台手機的紀錄
+    - 每 2 分鐘重新下載名單（現場有人臨時索票也掃得到）
+    - 同一張個人 QR 3 秒內只算一次；會友票大家都同一個 QR，所以改成「票離開鏡頭 1.5 秒以上，才算下一位」
+  待確認：正式版改接正式後台（API）；工作人員教學（LINE 要改用瀏覽器開、相機權限被封鎖怎麼改回允許）
+-->
+<style>
+  :root { --bg: #f5f6f4; --card: #fff; --fg: #1d2420; --muted: #5d6862; --line: #d9dfda; --accent: #2f5d50;
+    --ok: #1f8a4c; --warn: #d9a400; --bad: #c0392b; --member: #4f6578;
+    --font: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #141917; --card: #1d2421; --fg: #e8ede9; --muted: #9aa69f; --line: #2e3833; --accent: #7fb8a6; color-scheme: dark; } }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--fg); font: 16px/1.5 var(--font);
+    padding: calc(env(safe-area-inset-top, 0px) + 10px) max(12px, env(safe-area-inset-right, 0px)) 32px max(12px, env(safe-area-inset-left, 0px)); }
+  .wrap { max-width: 560px; margin: 0 auto; display: grid; gap: 12px; }
+  h1 { font-size: 1.25rem; margin: 0; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: grid; gap: 10px; }
+  .muted { color: var(--muted); font-size: .88rem; margin: 0; }
+  label { font-weight: 700; font-size: .95rem; }
+  input, select { width: 100%; font: inherit; font-size: 1.05rem; padding: 11px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--fg); }
+  button { font: inherit; font-weight: 700; border: 0; border-radius: 12px; padding: 13px; width: 100%; background: var(--accent); color: #fff; cursor: pointer; }
+  button.ghost { background: transparent; color: var(--accent); border: 1.5px solid var(--accent); }
+  button.small { width: auto; padding: 8px 12px; font-size: .9rem; }
+  button:disabled { opacity: .5; }
+  .row { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
+  .top { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .sync { font-size: .9rem; font-weight: 700; padding: 8px 10px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); text-align: center; }
+  .sync.warn { background: #fff4d6; color: #5a4300; border-color: #f0d68a; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
+  .stats div { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px 4px; }
+  .stats b { display: block; font-size: 1.5rem; }
+  .stats span { font-size: .78rem; color: var(--muted); }
+  #reader { width: 100%; border-radius: 12px; overflow: hidden; background: #000; }
+  #reader video { width: 100% !important; }
+  .warnbox { background: #fff4d6; color: #5a4300; border-radius: 10px; padding: 12px; font-weight: 600; }
+  .errbox { background: #fde2df; color: #7a1d14; border-radius: 10px; padding: 12px; font-weight: 600; white-space: pre-wrap; }
+  .results { display: grid; gap: 6px; }
+  .results .row { background: var(--bg); border-radius: 10px; padding: 8px 10px; }
+  details summary { font-weight: 700; cursor: pointer; }
+  ol#log { margin: 0; padding-left: 1.2em; font-size: .85rem; max-height: 220px; overflow: auto; }
+  #overlay { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; color: #fff; z-index: 20; padding: 24px; }
+  #overlay .big { font-size: 2.6rem; font-weight: 800; line-height: 1.2; }
+  #overlay .msg { font-size: 1.3rem; margin-top: 12px; font-weight: 600; }
+  #overlay.ok { background: var(--ok); } #overlay.warn { background: var(--warn); color: #2a2000; }
+  #overlay.bad { background: var(--bad); } #overlay.member { background: var(--member); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🎄 聖誕劇場 掃碼報到</h1>
+  <div id="inapp" class="warnbox" hidden>你正在 LINE 裡面開啟，相機會被擋。請按下面的按鈕，改用手機瀏覽器開啟。
+    <a id="open-ext" style="display:block;margin-top:8px"><button type="button">用手機瀏覽器開啟</button></a></div>
+
+  <!-- 登入 -->
+  <section id="v-login" class="card" hidden>
+    <label for="pin">工作人員 PIN</label>
+    <input id="pin" type="password" inputmode="numeric" autocomplete="off">
+    <label for="device">這支手機的名字</label>
+    <input id="device" type="text" maxlength="12" placeholder="例如：1號機">
+    <button id="login">下載名單，開始報到</button>
+    <div id="login-err" class="errbox" hidden></div>
+  </section>
+
+  <!-- 掃碼 -->
+  <section id="v-main" class="wrap" hidden>
+    <div class="top">
+      <select id="session" aria-label="現在是哪一場">
+        <option value="12/25">12/25（五）晚上 7:30 場</option>
+        <option value="12/26">12/26（六）晚上 6:30 場</option>
+      </select>
+      <div id="sync" class="sync">同步中…</div>
+    </div>
+    <div class="stats">
+      <div><b id="st-in">0</b><span>這場已報到</span></div>
+      <div><b id="st-mem">0</b><span>這場會友</span></div>
+      <div><b id="st-me">0</b><span id="st-me-label">本機掃了</span></div>
+    </div>
+    <div id="reader"></div>
+    <button id="start">📷 開始掃碼</button>
+    <div id="cam-tip" class="warnbox" hidden>接下來手機會問「要允許使用相機嗎？」，請按 <b>允許</b>。</div>
+    <div id="err" class="errbox" hidden></div>
+
+    <details class="card">
+      <summary>🔍 服務台：輸入代碼或搜尋姓名／手機</summary>
+      <div class="row">
+        <input id="manual" type="text" maxlength="6" placeholder="QR 下面的 6 碼" autocapitalize="characters">
+        <button id="manual-go" class="small">報到</button>
+      </div>
+      <input id="search" type="search" placeholder="輸入姓名或手機號碼找人">
+      <div id="results" class="results"></div>
+    </details>
+
+    <details class="card">
+      <summary>📋 本機最近的報到</summary>
+      <ol id="log"></ol>
+    </details>
+
+    <div class="row">
+      <button id="reload" class="ghost small">🔄 重新下載名單</button>
+      <button id="logout" class="ghost small">登出</button>
+    </div>
+    <p class="muted" id="foot"></p>
+  </section>
+</div>
+
+<div id="overlay" hidden><div class="big" id="ov-big"></div><div class="msg" id="ov-msg"></div></div>
+
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script>
+"use strict";
+const API = "https://script.google.com/macros/s/AKfycbyWFiKDy7-UsMV18CU_EULFmCSyoSIG0YePSmfYpiv5psdZDgnP0IDpsiDwehhANtPO/exec"; // 測試後台，待換正式
+const $ = id => document.getElementById(id);
+const SKEY = { pin: "scan_pin", device: "scan_device", people: "scan_people", checks: "scan_checks", queue: "scan_queue", next: "scan_next", session: "scan_session" };
+function load(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
+function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+
+// ---- LINE 內建瀏覽器會擋相機（2026-11-29 實測） ----
+if (/Line\//i.test(navigator.userAgent)) {
+  const u = new URL(location.href); u.searchParams.set("openExternalBrowser", "1");
+  $("open-ext").href = u.toString(); $("inapp").hidden = false;
+}
+
+// ---- 資料 ----
+let pin = load(SKEY.pin, ""), device = load(SKEY.device, "");
+let people = new Map(), checks = load(SKEY.checks, []), queue = load(SKEY.queue, []), next = load(SKEY.next, 2);
+function setPeople(arr) { people = new Map(arr.map(r => [r[0], { name: r[1], session: r[2], phone: r[3] }])); save(SKEY.people, arr); }
+setPeople(load(SKEY.people, []));
+const stamp = () => { const d = new Date(), p = n => String(n).padStart(2, "0"); return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds()); };
+const hhmm = s => String(s).slice(11, 16);
+
+async function api(body) {
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 25000);
+  try {
+    const res = await fetch(API, { method: "POST", body: JSON.stringify(body), signal: ctl.signal });
+    return JSON.parse(await res.text());
+  } finally { clearTimeout(timer); }
+}
+
+// ---- 場次：活動當天自動選，也可以手動改 ----
+function defaultSession() {
+  const d = new Date(Date.now() + 8 * 3600 * 1000); // 台灣時間
+  return (d.getUTCMonth() === 11 && d.getUTCDate() === 26) ? "12/26" : "12/25";
+}
+$("session").value = load(SKEY.session, defaultSession());
+$("session").addEventListener("change", () => { save(SKEY.session, $("session").value); updateStats(); });
+const session = () => $("session").value;
+
+// ---- 登入／下載名單 ----
+async function downloadRoster(showErrTo) {
+  const r = await api({ action: "roster", pin });
+  if (!r.ok) throw Object.assign(new Error(r.error), { pinError: r.pinError });
+  setPeople(r.people);
+  checks = r.checkins.concat(queue.map(q => [q.code, q.session, q.scannedAt, q.device, q.light]));
+  next = r.next; save(SKEY.checks, checks); save(SKEY.next, next);
+  $("foot").textContent = "名單 " + people.size + " 人，" + new Date().toLocaleTimeString("zh-TW", { hour12: false }) + " 更新";
+  updateStats();
+}
+$("login").addEventListener("click", async () => {
+  pin = $("pin").value.trim(); device = $("device").value.trim() || "未命名";
+  if (!pin) return showLoginErr("請輸入 PIN");
+  $("login").disabled = true; $("login").textContent = "下載中…";
+  try {
+    await downloadRoster();
+    save(SKEY.pin, pin); save(SKEY.device, device);
+    enterMain();
+  } catch (e) { showLoginErr(e.name === "AbortError" ? "網路太慢，請再試一次" : e.message); }
+  $("login").disabled = false; $("login").textContent = "下載名單，開始報到";
+});
+function showLoginErr(t) { $("login-err").textContent = t; $("login-err").hidden = false; }
+function enterMain() {
+  $("v-login").hidden = true; $("v-main").hidden = false;
+  $("st-me-label").textContent = device + " 掃了";
+  updateStats(); renderLog();
+  if (!syncTimer) { syncTimer = setInterval(sync, 5000); rosterTimer = setInterval(() => downloadRoster().catch(() => {}), 120000); }
+  sync();
+}
+$("logout").addEventListener("click", () => {
+  if (queue.length && !confirm("還有 " + queue.length + " 筆沒有送回試算表，登出會不見。確定要登出嗎？")) return;
+  Object.values(SKEY).forEach(k => { try { localStorage.removeItem(k); } catch (e) {} });
+  location.reload();
+});
+$("reload").addEventListener("click", async () => {
+  $("reload").disabled = true;
+  try { await downloadRoster(); } catch (e) { alert("下載失敗：" + e.message); }
+  $("reload").disabled = false;
+});
+
+// ---- 每 5 秒同步：送出本機紀錄，帶回別台手機的紀錄 ----
+let syncTimer = null, rosterTimer = null, syncing = false;
+async function sync() {
+  if (syncing) return; syncing = true;
+  const batch = queue.slice(0, 200);
+  try {
+    const r = await api({ action: "checkin", pin, since: next, records: batch });
+    if (!r.ok) { setSync(r.pinError ? "⚠️ PIN 錯誤，請登出重新輸入（" + queue.length + " 筆先存在手機）" : "⚠️ " + r.error, true); syncing = false; return; }
+    queue = queue.slice(batch.length); save(SKEY.queue, queue);
+    r.checkins.forEach(c => checks.push(c)); next = r.next;
+    save(SKEY.checks, checks); save(SKEY.next, next);
+    setSync(queue.length ? "⏳ 還有 " + queue.length + " 筆待送" : "✅ 已同步", !!queue.length);
+    updateStats();
+  } catch (e) {
+    setSync("⚠️ 網路不通，" + queue.length + " 筆先存在手機", true);
+  }
+  syncing = false;
+}
+function setSync(t, warn) { $("sync").textContent = t; $("sync").className = "sync" + (warn ? " warn" : ""); }
+
+function record(code, light) {
+  const rec = { code, session: session(), light, device, scannedAt: stamp() };
+  queue.push(rec); save(SKEY.queue, queue);
+  checks.push([rec.code, rec.session, rec.scannedAt, rec.device, rec.light]); save(SKEY.checks, checks);
+  setSync("⏳ 還有 " + queue.length + " 筆待送", true);
+}
+
+// ---- 判定燈號 ----
+const isMemberQR = t => /xmas2026\/m\/?(\?|#|$)/i.test(t);
+const isTicketQR = t => /^https?:\/\//i.test(t);
+const recent = [];
+function judge(raw, source) {
+  const s = session();
+  if (isMemberQR(raw)) { record("MEMBER", "會友"); return show("member", "✅ 會友通過", "歡迎！", "會友"); }
+  if (isTicketQR(raw)) return show("bad", "🔴 這是索票用的 QR", "請打開手機裡的「入場 QR」再掃一次", raw.slice(0, 40));
+  const code = String(raw).toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const p = people.get(code);
+  if (!p) return show("bad", "🔴 查無此碼", "請到服務台（" + (code || "空白") + "）", code);
+  const hist = checks.filter(c => c[0] === code);
+  const today = hist.find(c => c[1] === s);
+  if (today) return show("warn", "🟡 " + p.name, "今天 " + hhmm(today[2]) + " 已在 " + today[3] + " 報到\n請看有沒有貼紙", p.name);
+  const before = hist.find(c => c[1] !== s);
+  if (before) { record(code, "黃-第2次"); return show("warn", "🟡 " + p.name, "已於 " + before[1] + " 報到，這是第 2 次入場", p.name); }
+  if (p.session !== s) { record(code, "黃-別場"); return show("warn", "🟡 " + p.name, "原報名 " + p.session + " 場，放行", p.name); }
+  record(code, "綠");
+  show("ok", "🟢 " + p.name, "歡迎！", p.name);
+}
+
+let busy = false, audioCtx = null;
+function show(level, big, msg, short) {
+  busy = true;
+  $("ov-big").textContent = big; $("ov-msg").textContent = msg;
+  $("overlay").className = level; $("overlay").hidden = false;
+  if (level === "ok" || level === "member") { beep(1200, 120); buzz(80); }
+  else if (level === "warn") { beep(800, 120); setTimeout(() => beep(800, 120), 180); buzz([80, 60, 80]); }
+  else { beep(300, 400); buzz(400); }
+  recent.unshift(new Date().toLocaleTimeString("zh-TW", { hour12: false }) + " " + ({ ok: "🟢", warn: "🟡", bad: "🔴", member: "💙" }[level]) + " " + short);
+  recent.length = Math.min(recent.length, 50);
+  setTimeout(() => { $("overlay").hidden = true; busy = false; }, level === "ok" || level === "member" ? 1000 : 1800);
+  updateStats(); renderLog();
+}
+function beep(freq, ms) {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.frequency.value = freq; o.connect(g); g.connect(audioCtx.destination);
+    g.gain.value = .25; o.start(); o.stop(audioCtx.currentTime + ms / 1000);
+  } catch (e) {}
+}
+function buzz(p) { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} }
+function updateStats() {
+  const s = session();
+  $("st-in").textContent = new Set(checks.filter(c => c[1] === s && c[0] !== "MEMBER").map(c => c[0])).size;
+  $("st-mem").textContent = checks.filter(c => c[1] === s && c[0] === "MEMBER").length;
+  $("st-me").textContent = checks.filter(c => c[1] === s && c[3] === device).length;
+}
+function renderLog() { $("log").innerHTML = ""; recent.forEach(t => { const li = document.createElement("li"); li.textContent = t; $("log").append(li); }); }
+
+// ---- 相機掃碼 ----
+let lastCode = "", lastAt = 0, memberSeenAt = 0, scanner = null;
+function onScan(text) {
+  const now = Date.now();
+  if (isMemberQR(text)) {               // 會友票大家同一個 QR：離開鏡頭 1.5 秒以上才算下一位
+    const gap = now - memberSeenAt; memberSeenAt = now;
+    if (busy || gap < 1500) return;
+    return judge(text);
+  }
+  if (busy) return;
+  if (text === lastCode && now - lastAt < 3000) return;   // 同一張 3 秒內只算一次
+  lastCode = text; lastAt = now;
+  judge(text);
+}
+$("start").addEventListener("click", async () => {
+  beep(1, 1); // 解鎖聲音
+  $("err").hidden = true;
+  if (typeof Html5Qrcode === "undefined") return showErr("掃碼元件沒有載入（可能是網路問題），請重新整理。");
+  $("cam-tip").hidden = false;
+  $("start").disabled = true; $("start").textContent = "相機啟動中…";
+  try {
+    scanner = scanner || new Html5Qrcode("reader", { formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
+      experimentalFeatures: { useBarCodeDetectorIfSupported: true }, verbose: false });
+    await scanner.start({ facingMode: "environment" },
+      { fps: 15, qrbox: (w, h) => { const s = Math.floor(Math.min(w, h) * 0.75); return { width: s, height: s }; } }, onScan, () => {});
+    $("cam-tip").hidden = true;
+    $("start").textContent = "相機已開啟，直接對準 QR";
+    try { navigator.wakeLock && await navigator.wakeLock.request("screen"); } catch (e) {}
+  } catch (e) {
+    $("cam-tip").hidden = true;
+    $("start").disabled = false; $("start").textContent = "再試一次";
+    const raw = String(e && (e.message || e.name) || e);
+    let hint = "請把這個畫面截圖給艾蒙。";
+    if (/NotReadable|Could not start|in use/i.test(raw)) hint = "相機正被別的地方佔用。請關掉其他開著這個網頁的分頁，把 LINE、相機 App 從背景滑掉，再按「再試一次」。";
+    else if (/NotAllowed|Permission/i.test(raw)) hint = "相機權限被拒絕。如果是在 LINE 裡，請按上方按鈕改用瀏覽器開啟；如果已經在瀏覽器裡，請點網址列左邊的圖示，把「相機」改成允許，再重新整理。";
+    else if (/NotFound|Requested device/i.test(raw)) hint = "找不到相機，請確認手機相機正常。";
+    showErr("相機開不起來：" + raw + "\n\n" + hint);
+  }
+});
+document.addEventListener("visibilitychange", async () => {
+  if (document.hidden && scanner && scanner.isScanning) {
+    try { await scanner.stop(); } catch (e) {}
+    $("start").disabled = false; $("start").textContent = "📷 繼續掃碼";
+  }
+});
+function showErr(t) { $("err").textContent = t; $("err").hidden = false; }
+
+// ---- 服務台：手動輸入代碼、搜尋姓名或手機 ----
+$("manual-go").addEventListener("click", () => { const v = $("manual").value.trim(); if (v) { judge(v); $("manual").value = ""; } });
+$("manual").addEventListener("keydown", e => { if (e.key === "Enter") $("manual-go").click(); });
+$("search").addEventListener("input", () => {
+  const q = $("search").value.trim(); $("results").innerHTML = "";
+  if (q.length < 2) return;
+  const digits = q.replace(/\D/g, "");
+  const hits = [...people.entries()].filter(([c, p]) => digits.length >= 4 ? p.phone.includes(digits) : p.name.includes(q)).slice(0, 20);
+  if (!hits.length) { $("results").textContent = "找不到"; return; }
+  hits.forEach(([code, p]) => {
+    const row = document.createElement("div"); row.className = "row";
+    row.innerHTML = "<span></span><button class='small'>報到</button>";
+    row.querySelector("span").textContent = p.name + "｜" + p.session + "｜" + code;
+    row.querySelector("button").addEventListener("click", () => judge(code));
+    $("results").append(row);
+  });
+});
+
+// ---- 開頭：登入過就直接進掃碼畫面 ----
+if (pin && people.size) { enterMain(); downloadRoster().catch(() => {}); }
+else { $("v-login").hidden = false; $("device").value = device; }
+</script>
+</body>
+</html>
