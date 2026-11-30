@@ -226,9 +226,13 @@ const ua = navigator.userAgent;
 const isInApp = /Line\/|FBAN|FBAV|Instagram/i.test(ua), isAndroid = /Android/i.test(ua);
 
 // 用 text/plain 送出，瀏覽器不會先發「預檢」請求，GAS 才收得到
+// 2026-11-30 電腦預覽時，寄信請求曾經卡住沒有回應 → 加上 25 秒逾時，畫面才不會一直停在「寄送中…」
 async function api(body) {
-  const res = await fetch(API, { method: "POST", body: JSON.stringify(body) });
-  return JSON.parse(await res.text());
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 25000);
+  try {
+    const res = await fetch(API, { method: "POST", body: JSON.stringify(body), signal: ctl.signal });
+    return JSON.parse(await res.text());
+  } finally { clearTimeout(timer); }
 }
 
 // ---- 換畫面 ----
