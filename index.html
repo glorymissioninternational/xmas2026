@@ -3,35 +3,123 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
 <title>聖誕劇場 2026</title>
 <!--
   新朋友票的 QR 網址：https://glorymissioninternational.github.io/xmas2026/
-  這個網址會印在紙本票券上，之後不能改。（2026-11-30 艾蒙定：根目錄＝新朋友，/m/＝會友）
-  現在是「即將開放」的暫時頁面；正式的索票流程（影片 → 活動頁 → 表單 → 我的入場 QR）做好後換掉這一頁。
+  這個網址會印在紙本票券上，之後不能改。（根目錄＝新朋友，/m/＝會友）
+
+  2026-11-30 Eamonn 要求：新朋友票一掃「直接跳影片」，不要先出現別的網頁。
+  → 打開就是全螢幕直式影片（9:16），自動播放；看完自動進活動頁（全螢幕 9:16 活動圖＋索票按鈕）。
+  艾蒙定（可推翻）：手機規定「有聲音的影片不能自己開始播」，所以先靜音自動播放，右上角放「🔊 開聲音」按鈕；
+                     手機開省電模式時連靜音也可能不播，才顯示「▶ 點我開始播放」。
+  現在的狀態：
+    - video.mp4 是電腦產生的 15 秒假影片，等教會的正式影片（1080×1920、MP4、30–40 秒、20MB 以內）換掉
+    - 活動圖是示意漸層，等教會的正式圖（1080×1920、JPG，最下面 300 像素不放重要內容）換掉
+    - 索票表單還沒接上，按鈕先顯示「索票即將開放」
+  測試用：網址加 ?replay=1 會清掉「看過影片」紀錄，從影片重新開始
 -->
 <style>
-  :root { --bg: #f6f4f0; --fg: #2a2f36; --muted: #6b7280; --blue: #4f6578; --gold: #d4c3a3;
-    --font: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif; }
-  @media (prefers-color-scheme: dark) { :root { --bg: #16191d; --fg: #eceae6; --muted: #a3a9b1; color-scheme: dark; } }
-  html, body { margin: 0; }
-  body { background: var(--bg); color: var(--fg); font: 17px/1.7 var(--font); min-height: 100vh; display: grid; place-items: center;
-    padding: 24px max(16px, env(safe-area-inset-right)) 24px max(16px, env(safe-area-inset-left)); box-sizing: border-box; }
-  .card { max-width: 420px; width: 100%; text-align: center; border-radius: 24px; padding: 40px 24px; color: #fff;
-    background: linear-gradient(160deg, #4f6578 0%, #6b8299 55%, #d4c3a3 100%); }
-  .tree { font-size: 3.2rem; }
-  h1 { margin: 6px 0 14px; font-size: 1.9rem; letter-spacing: .08em; }
-  .when { background: rgba(255,255,255,.16); border-radius: 14px; padding: 12px; margin: 18px 0; }
-  .soon { font-size: 1.15rem; font-weight: 700; }
-  p { margin: 6px 0; }
+  :root { --gold: #d4c3a3; --font: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; background: #000; color: #fff; font: 16px/1.6 var(--font); overflow: hidden; }
+  .screen { position: fixed; inset: 0; }
+
+  /* 影片：鋪滿整個畫面 */
+  #vid { width: 100%; height: 100%; object-fit: cover; display: block; background: #000; }
+  .sound { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 12px); right: 12px; border: 0; border-radius: 99px;
+    padding: 8px 14px; font: inherit; font-weight: 600; background: rgba(0,0,0,.55); color: #fff; }
+  .bottom { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 16px calc(env(safe-area-inset-bottom, 0px) + 16px);
+    background: linear-gradient(transparent, rgba(0,0,0,.55)); }
+  .bar { height: 4px; background: rgba(255,255,255,.25); border-radius: 99px; overflow: hidden; }
+  .bar > div { height: 100%; width: 0; background: var(--gold); transition: width .3s linear; }
+  .left { text-align: center; font-size: .85rem; opacity: .85; margin-top: 6px; }
+  .cover { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,.45); }
+  .cover button { border: 0; border-radius: 14px; padding: 14px 22px; font: inherit; font-weight: 700; font-size: 1.1rem; background: #fff; color: #222; }
+
+  /* 活動頁：全螢幕 9:16 活動圖，按鈕在最下面（圖片最下面 300 像素不放重要內容） */
+  #s-landing { display: grid; place-items: center; background: #000; }
+  .poster { width: 100%; height: 100%; max-width: calc(100vh * 9 / 16); margin: 0 auto; position: relative;
+    background: linear-gradient(160deg, #4f6578 0%, #6b8299 55%, #d4c3a3 100%) center / cover no-repeat;
+    display: grid; place-items: center; text-align: center; padding: 24px 24px 160px; }
+  .poster .big { font-size: 2.2rem; font-weight: 700; letter-spacing: .08em; }
+  .poster .tag { font-size: .8rem; opacity: .8; margin-top: 10px; }
+  .cta { position: absolute; left: 16px; right: 16px; bottom: calc(env(safe-area-inset-bottom, 0px) + 24px); display: grid; gap: 8px; text-align: center; }
+  .cta button { border: 0; border-radius: 16px; padding: 16px; font: inherit; font-weight: 700; font-size: 1.15rem; background: var(--gold); color: #3b3020; }
+  .cta button:disabled { opacity: .85; }
+  .cta small { opacity: .9; }
 </style>
 </head>
 <body>
-  <div class="card">
-    <div class="tree">🎄</div>
-    <h1>聖誕劇場</h1>
-    <div class="when">12/25（五）晚上 7:30<br>12/26（六）晚上 6:30</div>
-    <p class="soon">🎟️ 索票即將開放</p>
-    <p>請保留這張票券，開放後再掃一次 QR 就能索票 😊</p>
-  </div>
+  <!-- 1. 影片 -->
+  <section id="s-video" class="screen" hidden>
+    <video id="vid" src="video.mp4" playsinline webkit-playsinline muted autoplay preload="auto"></video>
+    <button id="sound" class="sound">🔊 開聲音</button>
+    <div class="bottom">
+      <div class="bar"><div id="vbar"></div></div>
+      <div id="vleft" class="left">影片看完會自動進入下一步</div>
+    </div>
+    <div id="vcover" class="cover" hidden><button id="vplay">▶ 點我開始播放</button></div>
+  </section>
+
+  <!-- 2. 活動頁 -->
+  <section id="s-landing" class="screen" hidden>
+    <div class="poster">
+      <div>
+        <div style="font-size:3.2rem">🎄</div>
+        <div class="big">聖誕劇場</div>
+        <div style="margin-top:12px">12/25（五）晚上 7:30<br>12/26（六）晚上 6:30</div>
+        <div class="tag">（活動圖片示意，正式版換成教會提供的圖）</div>
+      </div>
+      <div class="cta">
+        <button id="go-form" disabled>🎟️ 索票即將開放</button>
+        <small>開放後，再掃一次票券上的 QR 就能索票 😊</small>
+      </div>
+    </div>
+  </section>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const K = { watched: "xmas_watched", progress: "xmas_progress" };
+function load(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
+function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+function drop(k) { try { localStorage.removeItem(k); } catch (e) {} }
+if (new URLSearchParams(location.search).get("replay") === "1") { drop(K.watched); drop(K.progress); }
+
+const vid = $("vid");
+function go(s) { $("s-video").hidden = s !== "video"; $("s-landing").hidden = s !== "landing"; if (s !== "video") vid.pause(); }
+
+// ---- 影片：不能快轉、中途離開能接著看 ----
+let maxT = load(K.progress, 0), tick = 0;
+vid.addEventListener("loadedmetadata", () => { if (maxT > 0 && maxT < vid.duration - 0.5) vid.currentTime = maxT; updateBar(); });
+vid.addEventListener("timeupdate", () => {
+  if (!vid.seeking && vid.currentTime > maxT && vid.currentTime - maxT < 1.5) maxT = vid.currentTime;
+  if (Date.now() - tick > 1000) { save(K.progress, maxT); tick = Date.now(); }
+  updateBar();
+});
+vid.addEventListener("seeking", () => { if (vid.currentTime > maxT + 0.5) vid.currentTime = maxT; });
+vid.addEventListener("ratechange", () => { if (vid.playbackRate !== 1) vid.playbackRate = 1; });
+vid.addEventListener("ended", () => { save(K.watched, true); save(K.progress, 0); go("landing"); });
+vid.addEventListener("pause", () => { if (!vid.ended && !$("s-video").hidden) { $("vplay").textContent = "▶ 繼續播放"; $("vcover").hidden = false; } });
+vid.addEventListener("play", () => { $("vcover").hidden = true; });
+document.addEventListener("visibilitychange", () => { if (document.hidden && !vid.paused) vid.pause(); });
+function updateBar() {
+  const d = vid.duration || 30;
+  $("vbar").style.width = Math.min(100, maxT / d * 100) + "%";
+  const left = Math.max(0, Math.ceil(d - vid.currentTime));
+  $("vleft").textContent = left > 0 ? "還有 " + left + " 秒，看完會自動進入下一步" : "";
+}
+function tryPlay() {
+  vid.play().catch(() => { $("vplay").textContent = "▶ 點我開始播放"; $("vcover").hidden = false; });
+}
+$("vplay").addEventListener("click", () => { vid.muted = false; $("sound").hidden = true; tryPlay(); });
+$("sound").addEventListener("click", () => { vid.muted = false; $("sound").hidden = true; if (vid.paused) tryPlay(); });
+
+// ---- 開頭：看過影片就直接到活動頁 ----
+if (load(K.watched, false)) go("landing");
+else { go("video"); tryPlay(); }
+</script>
 </body>
 </html>
