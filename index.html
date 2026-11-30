@@ -145,10 +145,10 @@
         <input id="phone" type="tel" inputmode="numeric" maxlength="10" placeholder="09xxxxxxxx" autocomplete="tel">
         <label for="email">✉️ Email（選填，會寄一份入場 QR 給你）</label>
         <input id="email" type="email" inputmode="email" placeholder="可以不填" autocomplete="email">
-        <label>🎭 想看哪一場？</label>
+        <label>🎭 想看哪一場？（可以兩場都選）</label>
         <div class="choice">
-          <label><input type="radio" name="session" value="12/25">12/25（五）晚上 7:30</label>
-          <label><input type="radio" name="session" value="12/26">12/26（六）晚上 6:30</label>
+          <label><input type="checkbox" name="session" value="12/25">12/25（五）晚上 7:30</label>
+          <label><input type="checkbox" name="session" value="12/26">12/26（六）晚上 6:30</label>
         </div>
         <label>👨‍👩‍👧 一起來的每一位（包含你自己）</label>
         <div id="names"></div>
@@ -216,6 +216,10 @@ const API = "https://script.google.com/macros/s/AKfycbyWFiKDy7-UsMV18CU_EULFmCSy
 const $ = id => document.getElementById(id);
 const K = { watched: "xmas_watched", progress: "xmas_progress", mine: "xmas_mine" };
 const SESSIONS = { "12/25": "12/25（五）晚上 7:30", "12/26": "12/26（六）晚上 6:30" };
+const SHORT = { "12/25": "12/25（五）7:30", "12/26": "12/26（六）6:30" };
+// 場次可以複選（2026-12-01 Eamonn），後台存成「12/25、12/26」
+const sessLabel = s => String(s).split(/[、,]/).map(x => SESSIONS[x] || x).join("\n");
+const sessShort = s => String(s).split(/[、,]/).map(x => SHORT[x] || x).join("＋");
 function load(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
 function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
 function drop(k) { try { localStorage.removeItem(k); } catch (e) {} }
@@ -299,18 +303,18 @@ $("f-new").addEventListener("submit", async e => {
   if (submitting) return;                       // 防手快連點兩次（後台另外有加鎖）
   const phone = cleanPhone($("phone").value);
   const email = $("email").value.trim();
-  const session = (document.querySelector('input[name=session]:checked') || {}).value;
+  const sessions = [...document.querySelectorAll('input[name=session]:checked')].map(i => i.value);
   const names = [...$("names").querySelectorAll("input")].map(i => cleanName(i.value)).filter(Boolean);
   if (!phoneOk(phone)) return setMsg("new-msg", "手機號碼要是 09 開頭的 10 個數字喔");
   if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return setMsg("new-msg", "Email 好像少了什麼，再檢查一下；不想填也可以留空");
-  if (!session) return setMsg("new-msg", "請選一場想看的場次");
+  if (!sessions.length) return setMsg("new-msg", "請至少勾選一場想看的場次");
   if (!names.length) return setMsg("new-msg", "請至少填一位的姓名");
   const dupSelf = names.find((n, i) => names.indexOf(n) !== i);
   if (dupSelf) return setMsg("new-msg", "「" + dupSelf + "」填了兩次，請刪掉一個");
   setMsg("new-msg", "");
   submitting = true; busy($("submit"), true, "送出中，請稍等…");
   try {
-    const r = await api({ action: "register", phone, email, session, names });
+    const r = await api({ action: "register", phone, email, sessions, names });
     if (!r.ok) {
       setMsg("new-msg", r.dup ? r.error + "！可以到「我已索票，查詢 QR」找回來" : r.error);
     } else {
@@ -319,6 +323,8 @@ $("f-new").addEventListener("submit", async e => {
       openMine(r.people.length > r.added.length
         ? "加報成功 🎉 這次新增 " + r.added.length + " 位，現在一共 " + r.people.length + " 張，請再按一次「存到相簿」"
         : "索票成功 🎉 一共 " + r.people.length + " 張，請按「存到相簿」存起來");
+      // 2026-12-01 Eamonn：有填 Email 就在送出的同時寄出 QR（存相簿仍由來賓自己按）
+      if (email) ready.then(() => sendMail(email, true));
     }
   } catch (err) {
     setMsg("new-msg", "網路好像不太穩，請再按一次送出（不會重複登記）");
@@ -348,7 +354,7 @@ function remember(phone, email, people) {
 function mine() { return load(K.mine, { people: [] }); }
 
 // ================= 3. 我的入場 QR =================
-let idx = 0, files = null;
+let idx = 0, files = null, ready = Promise.resolve();
 function openMine(note) {
   idx = 0; files = null;
   setMsg("mine-note", note || "", "info"); setMsg("mine-msg", "");
@@ -359,7 +365,8 @@ function renderTicket() {
   const list = mine().people, p = list[idx];
   $("t-chip").textContent = "第 " + (idx + 1) + "／" + list.length + " 張";
   $("t-name").textContent = p.name;
-  $("t-session").textContent = SESSIONS[p.session] || p.session;
+  $("t-session").textContent = sessLabel(p.session);
+  $("t-session").style.whiteSpace = "pre-line";
   $("t-code").textContent = p.code;
   $("t-qr").innerHTML = "";
   new QRCode($("t-qr"), { text: p.code, width: 480, height: 480, correctLevel: QRCode.CorrectLevel.M });
@@ -380,7 +387,7 @@ function drawCard(p, i, n) {
     g.textAlign = "center"; g.fillStyle = "#4f6578"; g.font = "600 34px " + F; g.fillText("🎄 聖誕劇場 入場 QR", W / 2, 120);
     g.fillStyle = "#a8936b"; g.font = "600 28px " + F; g.fillText("第 " + (i + 1) + "／" + n + " 張", W / 2, 170);
     g.fillStyle = "#2a2f36"; g.font = "700 56px " + F; g.fillText(p.name, W / 2, 250);
-    g.fillStyle = "#6b7280"; g.font = "32px " + F; g.fillText(SESSIONS[p.session] || p.session, W / 2, 300);
+    g.fillStyle = "#6b7280"; g.font = (String(p.session).includes("、") ? "28px " : "32px ") + F; g.fillText(sessShort(p.session), W / 2, 300);
     const box = document.createElement("div");
     new QRCode(box, { text: p.code, width: 440, height: 440, correctLevel: QRCode.CorrectLevel.M });
     g.drawImage(box.querySelector("canvas"), (W - 440) / 2, 340, 440, 440);
@@ -395,7 +402,7 @@ function roundRect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcT
 function prepareFiles() {
   const list = mine().people;
   $("save").disabled = true;
-  Promise.all(list.map((p, i) => drawCard(p, i, list.length))).then(f => { files = f; $("save").disabled = false; });
+  ready = Promise.all(list.map((p, i) => drawCard(p, i, list.length))).then(f => { files = f; $("save").disabled = false; });
 }
 // iPhone：分享選單（選「儲存影像」）；Android：直接下載（分享選單沒有存相簿，2026-11-30 實測）
 function downloadAll() {
@@ -426,21 +433,28 @@ $("sheet-close").addEventListener("click", () => { $("sheet").hidden = true; });
 
 // 寄到 Email
 $("mail").addEventListener("click", () => { $("mailbox").hidden = !$("mailbox").hidden; $("mail-to").value = $("mail-to").value || mine().email || ""; });
-$("mail-send").addEventListener("click", async () => {
+$("mail-send").addEventListener("click", () => {
   const to = $("mail-to").value.trim();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return setMsg("mine-msg", "Email 好像少了什麼，再檢查一下", "err");
+  sendMail(to, false);
+});
+// auto＝送出索票時自動寄（畫面上的提示用比較短的文字）
+async function sendMail(to, auto) {
   if (!files) return;
   busy($("mail-send"), true, "寄送中…");
+  $("mail").disabled = true; $("mail").textContent = "✉️ 正在寄 QR 到 " + to + "…";
   try {
     const images = await Promise.all(mine().people.map((p, i) => new Promise(res => {
       const fr = new FileReader(); fr.onload = () => res({ name: p.name, session: p.session, code: p.code, png: fr.result }); fr.readAsDataURL(files[i]);
     })));
-    const r = await api({ action: "mail", email: to, images });
-    setMsg("mine-msg", r.ok ? "已寄出 ✉️（測試中：寄到 Eamonn 的信箱）" : (r.queued ? "今天寄信的人太多了，我們會在明天寄出 🙏" : r.error), r.ok || r.queued ? "info" : "err");
+    const r = await api({ action: "mail", email: to, phone: mine().phone, images });
+    setMsg("mine-msg", r.ok ? "✉️ 入場 QR 已經寄到 " + to + "（測試中：實際寄到 Eamonn 的信箱）"
+      : (r.queued ? "今天寄信的人太多了，我們會在明天寄出 🙏" : r.error), r.ok || r.queued ? "info" : "err");
     if (r.ok) $("mailbox").hidden = true;
-  } catch (err) { setMsg("mine-msg", "網路好像不太穩，請再按一次寄出", "err"); }
+  } catch (err) { setMsg("mine-msg", auto ? "Email 沒有寄成功，可以按「寄到 Email」再寄一次" : "網路好像不太穩，請再按一次寄出", "err"); }
   busy($("mail-send"), false, "寄出");
-});
+  $("mail").disabled = false; $("mail").textContent = "✉️ 寄到 Email";
+}
 
 $("addmore").addEventListener("click", () => {
   const m = mine(); go("form"); showTab("new");
