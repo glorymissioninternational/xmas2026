@@ -61,6 +61,8 @@
   #overlay .msg { font-size: 1.3rem; margin-top: 12px; font-weight: 600; }
   #overlay.ok { background: var(--ok); } #overlay.warn { background: var(--warn); color: #2a2000; }
   #overlay.bad { background: var(--bad); } #overlay.member { background: var(--member); }
+  #overlay.vip { background: linear-gradient(160deg, #1f8a4c 0%, #1f8a4c 55%, #b8862b 100%); }
+  #overlay.vip .msg { color: #fff6d8; }
 </style>
 </head>
 <body>
@@ -89,9 +91,9 @@
       <div id="sync" class="sync">同步中…</div>
     </div>
     <div class="stats">
-      <div><b id="st-in">0</b><span>這場已報到</span></div>
+      <div><b id="st-in">0</b><span>這場 ⭐ VIP</span></div>
       <div><b id="st-mem">0</b><span>這場會友</span></div>
-      <div><b id="st-me">0</b><span id="st-me-label">本機掃了</span></div>
+      <div><b id="st-me">0</b><span>這場總人數</span></div>
     </div>
     <div id="reader"></div>
     <button id="start">📷 開始掃碼</button>
@@ -142,17 +144,21 @@ if (/Line\//i.test(navigator.userAgent)) {
 let pin = load(SKEY.pin, ""), device = load(SKEY.device, "");
 // 2026-12-01 改版：場次可以複選（「12/25、12/26」）；報到紀錄寫在試算表「報名」最後一欄，每筆「場次｜時間｜手機名字｜燈號」
 // checks＝每筆報到 [代碼, 場次, 時間, 手機名字, 燈號]；server＝試算表上已經有的；queue＝本機還沒送出的
-let people = new Map(), server = load(SKEY.checks, []), queue = load(SKEY.queue, []), members = load(SKEY.next, { "12/25": 0, "12/26": 0 });
+// 2026-12-01 晚：線上索票分「新朋友（VIP）／會友」；長輩的實體票：新朋友票（網址 /xmas2026/）＝VIP、會友票（/m/）＝會友，都只計數
+let people = new Map(), server = load(SKEY.checks, []), queue = load(SKEY.queue, []);
+let tickets = load(SKEY.next, { "12/25": { vip: 0, member: 0 }, "12/26": { vip: 0, member: 0 } });
+if (typeof tickets["12/25"] !== "object") tickets = { "12/25": { vip: 0, member: 0 }, "12/26": { vip: 0, member: 0 } };
 let checks = [];
-function setPeople(arr) { people = new Map(arr.map(r => [r[0], { name: r[1], sessions: String(r[2]).split(/[、,]/), session: r[2], phone: r[3] }])); save(SKEY.people, arr); }
+function setPeople(arr) { people = new Map(arr.map(r => [r[0], { name: r[1], sessions: String(r[2]).split(/[、,]/), session: r[2], phone: r[3], vip: r[4] === "新朋友" }])); save(SKEY.people, arr); }
 setPeople(load(SKEY.people, []));
+const TICKET_CODES = ["MEMBER", "VIPTICKET"];
 function parseServer(list) {   // [[代碼, "12/25｜19:05｜1號機｜綠；…"]] → 一筆一筆
   const out = [];
   list.forEach(([code, text]) => String(text).split("；").forEach(e => { const f = e.split("｜"); if (f[0]) out.push([code, f[0], f[1] || "", f[2] || "", f[3] || ""]); }));
   return out;
 }
 function rebuild() {
-  checks = server.concat(queue.filter(q => q.code !== "MEMBER").map(q => [q.code, q.session, q.time, q.device, q.light]));
+  checks = server.concat(queue.filter(q => !TICKET_CODES.includes(q.code)).map(q => [q.code, q.session, q.time, q.device, q.light]));
 }
 rebuild();
 const stamp = () => new Date().toTimeString().slice(0, 5);
@@ -180,8 +186,8 @@ async function downloadRoster(showErrTo) {
   const r = await api({ action: "roster", pin });
   if (!r.ok) throw Object.assign(new Error(r.error), { pinError: r.pinError });
   setPeople(r.people);
-  server = parseServer(r.checkins); members = r.members;
-  save(SKEY.checks, server); save(SKEY.next, members); rebuild();
+  server = parseServer(r.checkins); tickets = r.tickets;
+  save(SKEY.checks, server); save(SKEY.next, tickets); rebuild();
   $("foot").textContent = "名單 " + people.size + " 人，" + new Date().toLocaleTimeString("zh-TW", { hour12: false }) + " 更新";
   updateStats();
 }
@@ -199,7 +205,6 @@ $("login").addEventListener("click", async () => {
 function showLoginErr(t) { $("login-err").textContent = t; $("login-err").hidden = false; }
 function enterMain() {
   $("v-login").hidden = true; $("v-main").hidden = false;
-  $("st-me-label").textContent = device + " 掃了";
   updateStats(); renderLog();
   if (!syncTimer) { syncTimer = setInterval(sync, 5000); rosterTimer = setInterval(() => downloadRoster().catch(() => {}), 120000); }
   sync();
@@ -224,8 +229,8 @@ async function sync() {
     const r = await api({ action: "checkin", pin, records: batch });
     if (!r.ok) { setSync(r.pinError ? "⚠️ PIN 錯誤，請登出重新輸入（" + queue.length + " 筆先存在手機）" : "⚠️ " + r.error, true); syncing = false; return; }
     queue = queue.slice(batch.length); save(SKEY.queue, queue);
-    server = parseServer(r.checkins); members = r.members;
-    save(SKEY.checks, server); save(SKEY.next, members); rebuild();
+    server = parseServer(r.checkins); tickets = r.tickets;
+    save(SKEY.checks, server); save(SKEY.next, tickets); rebuild();
     setSync(queue.length ? "⏳ 還有 " + queue.length + " 筆待送" : "✅ 已同步", !!queue.length);
     updateStats();
   } catch (e) {
@@ -243,23 +248,28 @@ function record(code, light) {
 
 // ---- 判定燈號 ----
 const isMemberQR = t => /xmas2026\/m\/?(\?|#|$)/i.test(t);
-const isTicketQR = t => /^https?:\/\//i.test(t);
+const isVipTicketQR = t => /xmas2026\/?(\?|#|$)/i.test(t);     // 實體新朋友票＝新朋友索票網址
+const isSharedQR = t => isMemberQR(t) || isVipTicketQR(t);      // 大家同一個 QR 的實體票
+const isOtherURL = t => /^https?:\/\//i.test(t);
 const recent = [];
 function judge(raw, source) {
   const s = session();
-  if (isMemberQR(raw)) { record("MEMBER", "會友"); return show("member", "✅ 會友通過", "歡迎！", "會友"); }
-  if (isTicketQR(raw)) return show("bad", "🔴 這是索票用的 QR", "請打開手機裡的「入場 QR」再掃一次", raw.slice(0, 40));
+  if (isMemberQR(raw)) { record("MEMBER", "會友"); return show("member", "💙 會友通過", "實體會友票，歡迎！", "實體會友票"); }
+  if (isVipTicketQR(raw)) { record("VIPTICKET", "VIP"); return show("vip", "⭐ VIP 新朋友通過", "實體票｜請帶到 VIP 保留座位", "實體 VIP 票"); }
+  if (isOtherURL(raw)) return show("bad", "🔴 不是聖誕劇場的 QR", "請出示入場 QR 或實體票", raw.slice(0, 40));
   const code = String(raw).toUpperCase().replace(/[^A-Z0-9]/g, "");
   const p = people.get(code);
   if (!p) return show("bad", "🔴 查無此碼", "請到服務台（" + (code || "空白") + "）", code);
   const hist = checks.filter(c => c[0] === code);
   const today = hist.find(c => c[1] === s);
-  if (today) return show("warn", "🟡 " + p.name, "今天 " + hhmm(today[2]) + " 已在 " + today[3] + " 報到\n請看有沒有貼紙", p.name);
+  const tag = p.vip ? "⭐ VIP｜" : "", who = p.vip ? p.name : p.name + "（會友）";
+  const seat = p.vip ? "\n請帶到 VIP 保留座位" : "";
+  if (today) return show("warn", "🟡 " + tag + who, "今天 " + hhmm(today[2]) + " 已在 " + today[3] + " 報到\n請看有沒有貼紙", p.name);
   const before = hist.find(c => c[1] !== s);
   // 兩場都有報名的人，第二場來是正常的 → 綠燈（2026-12-01 場次改複選）
-  if (p.sessions.includes(s)) { record(code, "綠"); return show("ok", "🟢 " + p.name, before ? "兩場都有報名，歡迎再來！" : "歡迎！", p.name); }
-  if (before) { record(code, "黃-第2次"); return show("warn", "🟡 " + p.name, "已於 " + before[1] + " 報到，這是第 2 次入場", p.name); }
-  record(code, "黃-別場"); show("warn", "🟡 " + p.name, "原報名 " + p.session + " 場，放行", p.name);
+  if (p.sessions.includes(s)) { record(code, "綠"); return show(p.vip ? "vip" : "ok", "🟢 " + tag + who, (before ? "兩場都有報名，歡迎再來！" : "歡迎！") + seat, p.name); }
+  if (before) { record(code, "黃-第2次"); return show("warn", "🟡 " + tag + who, "已於 " + before[1] + " 報到，這是第 2 次入場" + seat, p.name); }
+  record(code, "黃-別場"); show("warn", "🟡 " + tag + who, "原報名 " + p.session + " 場，放行" + seat, p.name);
 }
 
 let busy = false, audioCtx = null;
@@ -267,12 +277,12 @@ function show(level, big, msg, short) {
   busy = true;
   $("ov-big").textContent = big; $("ov-msg").textContent = msg;
   $("overlay").className = level; $("overlay").hidden = false;
-  if (level === "ok" || level === "member") { beep(1200, 120); buzz(80); }
+  if (level === "ok" || level === "member" || level === "vip") { beep(1200, 120); buzz(80); }
   else if (level === "warn") { beep(800, 120); setTimeout(() => beep(800, 120), 180); buzz([80, 60, 80]); }
   else { beep(300, 400); buzz(400); }
-  recent.unshift(new Date().toLocaleTimeString("zh-TW", { hour12: false }) + " " + ({ ok: "🟢", warn: "🟡", bad: "🔴", member: "💙" }[level]) + " " + short);
+  recent.unshift(new Date().toLocaleTimeString("zh-TW", { hour12: false }) + " " + ({ ok: "🟢", warn: "🟡", bad: "🔴", member: "💙", vip: "⭐" }[level]) + " " + short);
   recent.length = Math.min(recent.length, 50);
-  setTimeout(() => { $("overlay").hidden = true; busy = false; }, level === "ok" || level === "member" ? 1000 : 1800);
+  setTimeout(() => { $("overlay").hidden = true; busy = false; }, level === "ok" || level === "member" ? 1000 : 1800); // VIP 多停一下，讓工作人員看到要帶座位
   updateStats(); renderLog();
 }
 function beep(freq, ms) {
@@ -286,9 +296,13 @@ function beep(freq, ms) {
 function buzz(p) { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} }
 function updateStats() {
   const s = session();
-  $("st-in").textContent = new Set(checks.filter(c => c[1] === s && c[0] !== "MEMBER").map(c => c[0])).size;
-  $("st-mem").textContent = (members[s] || 0) + queue.filter(q => q.code === "MEMBER" && q.session === s).length;
-  $("st-me").textContent = checks.filter(c => c[1] === s && c[3] === device).length + queue.filter(q => q.code === "MEMBER" && q.session === s).length;
+  // 這場 VIP／會友＝線上 QR 報到（不重複）＋實體票（試算表上的＋本機還沒送出的）
+  const online = [...new Set(checks.filter(c => c[1] === s).map(c => c[0]))].map(c => people.get(c)).filter(Boolean);
+  const pend = code => queue.filter(q => q.code === code && q.session === s).length;
+  const t = tickets[s] || { vip: 0, member: 0 };
+  const vip = online.filter(p => p.vip).length + t.vip + pend("VIPTICKET");
+  const mem = online.filter(p => !p.vip).length + t.member + pend("MEMBER");
+  $("st-in").textContent = vip; $("st-mem").textContent = mem; $("st-me").textContent = vip + mem;
 }
 function renderLog() { $("log").innerHTML = ""; recent.forEach(t => { const li = document.createElement("li"); li.textContent = t; $("log").append(li); }); }
 
@@ -296,7 +310,7 @@ function renderLog() { $("log").innerHTML = ""; recent.forEach(t => { const li =
 let lastCode = "", lastAt = 0, memberSeenAt = 0, scanner = null;
 function onScan(text) {
   const now = Date.now();
-  if (isMemberQR(text)) {               // 會友票大家同一個 QR：離開鏡頭 1.5 秒以上才算下一位
+  if (isSharedQR(text)) {               // 實體票大家同一個 QR：離開鏡頭 1.5 秒以上才算下一位
     const gap = now - memberSeenAt; memberSeenAt = now;
     if (busy || gap < 1500) return;
     return judge(text);
