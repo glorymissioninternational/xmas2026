@@ -89,8 +89,16 @@
   .q + .q, #q-hint + .q { margin-top: 20px; }
   .qt { font-weight: 700; margin-bottom: 8px; line-height: 1.5; }
   .qn { color: var(--gold-deep); margin-right: 6px; }
-  .name-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-bottom: 8px; }
-  .name-row button { width: 48px; padding: 0; background: transparent; color: var(--muted); border: 1.5px solid var(--line); }
+  .name-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-bottom: 10px; }
+  .name-row > button { width: 48px; padding: 0; background: transparent; color: var(--muted); border: 1.5px solid var(--line); }
+  .name-row .self { grid-column: 1 / -1; font-size: .85rem; color: var(--muted); margin-bottom: -4px; }
+  .name-row.self-row { grid-template-columns: 1fr; }
+  /* 會友填表人幫同行的人選身分（2026-12-02） */
+  .tags { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .tags label { margin: 0; font-weight: 500; font-size: .92rem; display: flex; gap: 6px; align-items: center; justify-content: center;
+    padding: 8px; border: 1.5px solid var(--line); border-radius: 10px; cursor: pointer; }
+  .tags input { accent-color: var(--blue); }
+  .tags label:has(input:checked) { border-color: var(--blue); background: color-mix(in srgb, var(--blue) 10%, transparent); }
   .msg { border-radius: 12px; padding: 10px 12px; font-size: .95rem; margin-top: 12px; }
   .msg.err { background: color-mix(in srgb, var(--bad) 12%, transparent); color: var(--bad); }
   .msg.info { background: color-mix(in srgb, var(--blue) 12%, transparent); color: var(--blue-deep); margin-top: 0; }
@@ -185,9 +193,9 @@
         </div>
 
         <div class="q" data-common hidden>
-          <div class="qt"><span class="qn"></span>一起來的每一位的名字（包含你自己）</div>
+          <div class="qt"><span class="qn"></span>一起來的每一位的名字（第一位請填你自己）</div>
           <div id="names"></div>
-          <button type="button" id="add-name" class="ghost small">＋ 再加一位</button>
+          <button type="button" id="add-name" class="ghost small">＋ 再加一位同行的人</button>
         </div>
         <div class="q" data-common hidden>
           <div class="qt"><span class="qn"></span><label for="phone" style="display:inline;margin:0">聯絡電話（手機）</label></div>
@@ -245,7 +253,6 @@
         </div>
         <p class="muted">（測試中：信會寄到 Eamonn 的信箱，不會寄給你填的地址）</p>
       </div>
-      <button id="addmore" class="ghost">➕ 再加報家人</button>
       <div id="mine-msg" class="msg info" hidden></div>
       <button id="reset" class="link">🧪 清除這支手機的紀錄（測試用）</button>
     </div>
@@ -334,14 +341,25 @@ function showTab(t) {
 $("tab-new").addEventListener("click", () => showTab("new"));
 $("tab-find").addEventListener("click", () => showTab("find"));
 
+// 第一位＝填表人自己（不能刪）；之後是同行的人。填表人是會友時，每位同行的人要選「新朋友／會友」（2026-12-02）
+let rowSeq = 0;
 function addName(v) {
-  const row = document.createElement("div"); row.className = "name-row";
-  row.innerHTML = '<input type="text" placeholder="姓名" maxlength="20"><button type="button" aria-label="刪除這一位">✕</button>';
+  const self = !$("names").children.length, id = "tag" + (++rowSeq);
+  const row = document.createElement("div"); row.className = "name-row" + (self ? " self-row" : "");
+  row.innerHTML = self
+    ? '<span class="self">你自己</span><input type="text" placeholder="你的名字" maxlength="20">'
+    : '<input type="text" placeholder="同行的人的名字" maxlength="20"><button type="button" aria-label="刪除這一位">✕</button>' +
+      '<div class="tags" hidden><label><input type="radio" name="' + id + '" value="新朋友">🎁 新朋友</label>' +
+      '<label><input type="radio" name="' + id + '" value="會友">⛪ 會友</label></div>';
   row.querySelector("input").value = v || "";
-  row.querySelector("button").addEventListener("click", () => { if ($("names").children.length > 1) row.remove(); });
+  if (!self) row.querySelector("button").addEventListener("click", () => row.remove());
   $("names").appendChild(row);
+  showTags();
 }
-addName();
+function showTags() {
+  const member = checked("identity")[0] === "會友";
+  $("names").querySelectorAll(".tags").forEach(t => { t.hidden = !member; if (!member) t.querySelectorAll("input").forEach(i => i.checked = false); });
+}
 $("add-name").addEventListener("click", () => { addName(); $("names").lastChild.querySelector("input").focus(); });
 
 const phoneOk = p => /^09\d{8}$/.test(p);
@@ -358,6 +376,7 @@ function applyBranch() {
   document.querySelectorAll("#f-new .q[data-branch]").forEach(q => q.hidden = q.dataset.branch !== id);
   document.querySelectorAll("#f-new .q[data-common]").forEach(q => q.hidden = !id);
   $("q-hint").hidden = !!id; $("submit").hidden = !id;
+  showTags();
   let n = 0;
   document.querySelectorAll("#f-new .q").forEach(q => { if (!q.hidden) q.querySelector(".qn").textContent = "Q" + (++n) + "."; });
 }
@@ -379,7 +398,7 @@ function resetForm(keep) {
   if (keep) { $("phone").value = keep.phone || ""; $("email").value = keep.email || ""; }
   applyBranch();
 }
-applyBranch();
+addName(); applyBranch();
 
 let submitting = false;
 $("f-new").addEventListener("submit", async e => {
@@ -402,14 +421,19 @@ $("f-new").addEventListener("submit", async e => {
   const phone = cleanPhone($("phone").value);
   const email = $("email").value.trim();
   const sessions = checked("session");
-  const names = [...$("names").querySelectorAll("input")].map(i => cleanName(i.value)).filter(Boolean);
-  if (!names.length) return setMsg("new-msg", "第 " + qNum(commons[0]) + " 題：請至少填一位的名字");
+  const rows = [...$("names").children].map(r => ({ name: cleanName(r.querySelector('input[type="text"]').value),
+    tag: (r.querySelector(".tags input:checked") || {}).value || "" }));
+  if (!rows[0].name) return setMsg("new-msg", "第 " + qNum(commons[0]) + " 題：請填你自己的名字");
+  const people = rows.filter(p => p.name);
+  const noTag = identity === "會友" && people.slice(1).find(p => !p.tag);
+  if (noTag) return setMsg("new-msg", "第 " + qNum(commons[0]) + " 題：請幫「" + noTag.name + "」選新朋友或會友");
+  const names = people.map(p => p.name);
   const dupSelf = names.find((n, i) => names.indexOf(n) !== i);
   if (dupSelf) return setMsg("new-msg", "「" + dupSelf + "」填了兩次，請刪掉一個");
   if (!phoneOk(phone)) return setMsg("new-msg", "第 " + qNum(commons[1]) + " 題：手機號碼要是 09 開頭的 10 個數字喔");
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return setMsg("new-msg", "第 " + qNum(commons[2]) + " 題：Email 好像少了什麼，再檢查一下");
   if (!sessions.length) return setMsg("new-msg", "第 " + qNum(commons[3]) + " 題：請至少勾選一場");
-  Object.assign(body, { phone, email, sessions, names });
+  Object.assign(body, { phone, email, sessions, people });
   setMsg("new-msg", "");
   submitting = true; busy($("submit"), true, "送出中，請稍等…");
   try {
@@ -555,10 +579,6 @@ async function sendMail(to, auto) {
   $("mail").disabled = false; $("mail").textContent = "✉️ 寄到 Email";
 }
 
-$("addmore").addEventListener("click", () => {
-  // 加報時第 1 題重新選：同一群人裡有會友也有新朋友，可以分次用不同身分送出
-  const m = mine(); go("form"); showTab("new"); resetForm({ phone: m.phone, email: m.email });
-});
 $("reset").addEventListener("click", () => {
   if (confirm("清除這支手機記住的入場 QR 和看過影片的紀錄？（試算表裡的資料不會刪）")) { Object.values(K).forEach(drop); location.href = location.pathname; }
 });
