@@ -58,6 +58,8 @@
     display: grid; place-items: center; text-align: center; padding: 24px 24px 160px; }
   .poster .big { font-size: 2.2rem; font-weight: 700; letter-spacing: .08em; }
   .poster .tag { font-size: .8rem; opacity: .8; margin-top: 10px; }
+  .cta-note { margin: 10px 0 0; text-align: center; font-size: .95rem; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+  .cta-find { margin-top: 8px; background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.5); font-size: .95rem; padding: 10px; }
   .cta { position: absolute; left: 16px; right: 16px; bottom: calc(env(safe-area-inset-bottom, 0px) + 28px); }
 
   /* ---------- 一般頁面：表單、我的入場 QR ---------- */
@@ -77,6 +79,7 @@
   .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 4px; }
   .tabs button { background: transparent; color: var(--muted); padding: 10px 6px; font-size: .95rem; border-radius: 10px; }
   .tabs button[aria-selected="true"] { background: var(--blue); color: #fff; }
+  .tabs:has(#tab-new[hidden]) { grid-template-columns: 1fr; }
   label { display: block; font-weight: 600; margin: 14px 0 6px; }
   .card > label:first-child { margin-top: 0; }
   input[type=tel], input[type=email], input[type=text] { width: 100%; font: inherit; font-size: 1.05rem; padding: 12px;
@@ -132,7 +135,11 @@
   <!-- 2. 活動頁 -->
   <section id="s-landing" class="screen" hidden>
     <div class="poster" role="img" aria-label="2026 聖誕劇場《你愛的人不愛你》12/25（五）19:30 準時入場、12/26（六）18:30 準時入場">
-      <div class="cta"><button id="go-form" class="gold">🎟️ 索票</button></div>
+      <div class="cta">
+        <button id="go-form" class="gold">🎟️ 索票</button>
+        <p id="cta-note" class="cta-note" hidden></p>
+        <button id="go-find" class="cta-find" hidden>🔍 我已索票，查詢 QR</button>
+      </div>
     </div>
   </section>
 
@@ -341,6 +348,23 @@ $("sound").addEventListener("click", () => { vid.muted = false; $("sound").hidde
 
 // ================= 2. 活動頁 → 表單 =================
 $("go-form").addEventListener("click", () => { go("form"); showTab("new"); });
+$("go-find").addEventListener("click", () => { go("form"); showTab("find"); });
+
+// ---- 報名開放／截止開關（2026-12-02）：時間由 Eamonn 在試算表「設定」B3、B4 設定；後台送出時也會再檢查一次 ----
+// 開放前、截止後：索票按鈕變灰、說明開放／截止時間；「我已索票，查詢 QR」一直可以用
+let regState = "open";
+function applyStatus(s) {
+  regState = s.state || "open";
+  const open = regState === "open";
+  $("go-form").disabled = !open;
+  $("go-form").textContent = open ? "🎟️ 索票" : regState === "before" ? "🎟️ 索票即將開放" : "🎟️ 索票已截止";
+  $("cta-note").textContent = regState === "before" ? "索票將於 " + s.openAt + " 開放，到時候再掃一次 QR 就能索票 😊"
+    : regState === "closed" ? "索票已經截止了，謝謝你的支持 🙏" : "";
+  $("cta-note").hidden = open; $("go-find").hidden = open;
+  $("tab-new").hidden = !open;
+  if (!open && !$("s-form").hidden) showTab("find");
+}
+api({ action: "status" }).then(applyStatus).catch(() => {});
 function showTab(t) {
   $("tab-new").setAttribute("aria-selected", t === "new"); $("tab-find").setAttribute("aria-selected", t === "find");
   $("f-new").hidden = t !== "new"; $("f-find").hidden = t !== "find";
