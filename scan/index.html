@@ -156,7 +156,27 @@ function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch 
 if (/Line\//i.test(navigator.userAgent)) {
   const u = new URL(location.href); u.searchParams.set("openExternalBrowser", "1");
   $("open-ext").href = u.toString(); $("inapp").hidden = false;
+  // 2026-12-02 盤點補上：跟索票頁一樣，一打開就自動改用手機瀏覽器（按鈕留著當備案）
+  if (new URLSearchParams(location.search).get("openExternalBrowser") !== "1") location.replace(u.toString());
 }
+// 2026-12-02 盤點補上（11/29 規格「正式版加兩項」的第 ② 項）：一打開就檢查相機權限，已經被封鎖就直接顯示怎麼改回允許
+// 網頁沒辦法自己把「封鎖」改回「允許」，這是瀏覽器的安全設計，只能教工作人員手動改
+async function checkCameraPermission() {
+  try {
+    if (!navigator.permissions || !navigator.permissions.query) return;
+    const st = await navigator.permissions.query({ name: "camera" });
+    const show = () => {
+      if (st.state !== "denied") { if ($("err").dataset.perm) { $("err").hidden = true; delete $("err").dataset.perm; } return; }
+      $("err").dataset.perm = "1";
+      showErr("這支手機已經「封鎖」這個網站使用相機，按開始掃碼也不會再問。\n\n請改回允許：\n" +
+        (/iPhone|iPad/.test(navigator.userAgent)
+          ? "iPhone：到「設定」→「Safari」→「相機」→ 改成「詢問」或「允許」，再回來重新整理。"
+          : "Android Chrome：點網址列左邊的圖示 →「權限」或「網站設定」→「相機」→ 改成「允許」，再重新整理。"));
+    };
+    show(); st.onchange = show;
+  } catch (e) {}
+}
+checkCameraPermission();
 
 // ---- 資料 ----
 let pin = load(SKEY.pin, ""), device = load(SKEY.device, "");
