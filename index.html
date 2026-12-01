@@ -54,7 +54,7 @@
   .cover button { width: auto; background: #fff; color: #222; padding: 14px 22px; }
   #s-landing { background: #000; }
   .poster { width: 100%; height: 100%; max-width: calc(100vh * 9 / 16); margin: 0 auto; position: relative; color: #fff;
-    background: linear-gradient(160deg, #4f6578 0%, #6b8299 55%, #d4c3a3 100%) center / cover no-repeat;
+    background: #0d2230 url("img/landing.jpg") center / cover no-repeat;   /* 2026-12-01 換成教會的 9:16 活動圖 */
     display: grid; place-items: center; text-align: center; padding: 24px 24px 160px; }
   .poster .big { font-size: 2.2rem; font-weight: 700; letter-spacing: .08em; }
   .poster .tag { font-size: .8rem; opacity: .8; margin-top: 10px; }
@@ -120,13 +120,7 @@
 
   <!-- 2. 活動頁 -->
   <section id="s-landing" class="screen" hidden>
-    <div class="poster">
-      <div>
-        <div style="font-size:3.2rem">🎄</div>
-        <div class="big">聖誕劇場</div>
-        <div style="margin-top:12px">12/25（五）晚上 7:30<br>12/26（六）晚上 6:30</div>
-        <div class="tag">（活動圖片示意，正式版換成教會提供的圖）</div>
-      </div>
+    <div class="poster" role="img" aria-label="2026 聖誕劇場《你愛的人不愛你》12/25（五）19:30 準時入場、12/26（六）18:30 準時入場">
       <div class="cta"><button id="go-form" class="gold">🎟️ 索票</button></div>
     </div>
   </section>
