@@ -52,6 +52,11 @@
   #reader video { width: 100% !important; }
   .warnbox { background: #fff4d6; color: #5a4300; border-radius: 10px; padding: 12px; font-weight: 600; }
   .errbox { background: #fde2df; color: #7a1d14; border-radius: 10px; padding: 12px; font-weight: 600; white-space: pre-wrap; }
+  .tix { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .tix button { padding: 18px 8px; font-size: 1.1rem; line-height: 1.35; border-radius: 14px; }
+  .tix-vip { background: linear-gradient(160deg, #1f8a4c, #b8862b); }
+  .tix-mem { background: var(--member); }
+  .tix button:active { transform: scale(.97); }
   .results { display: grid; gap: 6px; }
   .results .row { background: var(--bg); border-radius: 10px; padding: 8px 10px; }
   details summary { font-weight: 700; cursor: pointer; }
@@ -99,6 +104,19 @@
     <button id="start">📷 開始掃碼</button>
     <div id="cam-tip" class="warnbox" hidden>接下來手機會問「要允許使用相機嗎？」，請按 <b>允許</b>。</div>
     <div id="err" class="errbox" hidden></div>
+
+    <!-- 2026-12-02：拿實體票的長輩直接進場、不掃碼 → 工作人員看到實體票就按一下 -->
+    <div class="card">
+      <p class="muted" style="margin:0">拿<b>實體票</b>直接進場的人，每一位按一下：</p>
+      <div class="tix">
+        <button id="tix-vip" class="tix-vip">⭐ 實體票<br>VIP 新朋友 +1</button>
+        <button id="tix-mem" class="tix-mem">💙 實體票<br>會友 +1</button>
+      </div>
+      <div class="row">
+        <span id="tix-msg" class="muted"></span>
+        <button id="tix-undo" class="ghost small" disabled>↩ 按錯了，扣回</button>
+      </div>
+    </div>
 
     <details class="card">
       <summary>🔍 服務台：輸入代碼或搜尋姓名／手機</summary>
@@ -298,7 +316,7 @@ function updateStats() {
   const s = session();
   // 這場 VIP／會友＝線上 QR 報到（不重複）＋實體票（試算表上的＋本機還沒送出的）
   const online = [...new Set(checks.filter(c => c[1] === s).map(c => c[0]))].map(c => people.get(c)).filter(Boolean);
-  const pend = code => queue.filter(q => q.code === code && q.session === s).length;
+  const pend = code => queue.filter(q => q.code === code && q.session === s).reduce((n, q) => n + (q.light === "-1" ? -1 : 1), 0);
   const t = tickets[s] || { vip: 0, member: 0 };
   const vip = online.filter(p => p.vip).length + t.vip + pend("VIPTICKET");
   const mem = online.filter(p => !p.vip).length + t.member + pend("MEMBER");
@@ -352,6 +370,25 @@ document.addEventListener("visibilitychange", async () => {
   }
 });
 function showErr(t) { $("err").textContent = t; $("err").hidden = false; }
+
+// ---- 實體票 +1（不掃碼，按一下算一位；按錯可以扣回最後一下）----
+let lastTix = null, tixTimer = null;
+function tix(code, label) {
+  record(code, code === "VIPTICKET" ? "VIP" : "會友");
+  lastTix = { code, label }; buzz(40); beep(1000, 60);
+  updateStats();
+  $("tix-msg").textContent = "已加 1：" + label + "（" + session() + "）";
+  $("tix-undo").disabled = false;
+  clearTimeout(tixTimer); tixTimer = setTimeout(() => { $("tix-msg").textContent = ""; }, 4000);
+}
+$("tix-vip").addEventListener("click", () => tix("VIPTICKET", "⭐ VIP 新朋友"));
+$("tix-mem").addEventListener("click", () => tix("MEMBER", "💙 會友"));
+$("tix-undo").addEventListener("click", () => {
+  if (!lastTix) return;
+  record(lastTix.code, "-1");
+  $("tix-msg").textContent = "已扣回 1：" + lastTix.label;
+  lastTix = null; $("tix-undo").disabled = true; updateStats();
+});
 
 // ---- 服務台：手動輸入代碼、搜尋姓名或手機 ----
 $("manual-go").addEventListener("click", () => { const v = $("manual").value.trim(); if (v) { judge(v); $("manual").value = ""; } });
