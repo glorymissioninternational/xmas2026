@@ -261,6 +261,7 @@
   <!-- 存圖備案：顯示圖片讓人長按儲存 -->
   <div id="sheet" class="sheet" hidden>
     <div class="panel">
+      <p id="sheet-inapp" class="msg err" hidden>你現在是在 Facebook／Instagram 等 App 裡面打開，沒辦法直接存到相簿。請點右上角「⋯」選「用瀏覽器開啟」，再到「🔍 我已索票，查詢 QR」輸入手機號碼，就能一鍵存到相簿。</p>
       <h1>長按圖片就能存起來</h1>
       <p class="muted">iPhone：長按圖片 →「加入照片」。Android：長按圖片 →「下載圖片」。每一位都要存一次。</p>
       <div id="sheet-imgs" class="stack"></div>
@@ -288,6 +289,12 @@ if (params.get("reset") === "1") Object.values(K).forEach(drop);
 if (params.get("replay") === "1") { drop(K.watched); drop(K.progress); }
 const ua = navigator.userAgent;
 const isInApp = /Line\/|FBAN|FBAV|Instagram/i.test(ua), isAndroid = /Android/i.test(ua);
+// 2026-12-02 修正：在 LINE 裡打開時，「存到相簿」會被 LINE 擋（只剩長按、也存不下來）。
+// 測試頁原本有這段處理，搬到正式頁時漏掉了 → 一打開就自動改用手機的瀏覽器（Chrome／Safari）開啟，整個流程都在瀏覽器裡完成。
+// LINE 看到網址有 openExternalBrowser=1，就會自己改用手機預設瀏覽器開（2026-11-29 Android、iPhone 實測有效）
+if (/Line\//i.test(ua) && params.get("openExternalBrowser") !== "1") {
+  const u = new URL(location.href); u.searchParams.set("openExternalBrowser", "1"); location.replace(u.toString());
+}
 
 // 用 text/plain 送出，瀏覽器不會先發「預檢」請求，GAS 才收得到
 // 2026-11-30 電腦預覽時，寄信請求曾經卡住沒有回應 → 加上 25 秒逾時，畫面才不會一直停在「寄送中…」
@@ -548,6 +555,7 @@ $("save").addEventListener("click", () => {
   } else showSheet();
 });
 function showSheet() {
+  $("sheet-inapp").hidden = !isInApp;
   $("sheet-imgs").innerHTML = "";
   files.forEach(f => { const img = new Image(); img.src = URL.createObjectURL(f); img.alt = f.name; $("sheet-imgs").appendChild(img); });
   $("sheet").hidden = false;
