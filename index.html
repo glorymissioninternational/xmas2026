@@ -58,7 +58,7 @@
     display: grid; place-items: center; text-align: center; padding: 24px 24px 160px; }
   .poster .big { font-size: 2.2rem; font-weight: 700; letter-spacing: .08em; }
   .poster .tag { font-size: .8rem; opacity: .8; margin-top: 10px; }
-  .cta-note { margin: 10px 0 0; text-align: center; font-size: .95rem; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+  .cta-note { margin: 0; text-align: center; font-size: .95rem; font-weight: 600; color: #3b3020; background: var(--gold); border-radius: 14px; padding: 12px; }
   .cta-find { margin-top: 8px; background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.5); font-size: .95rem; padding: 10px; }
   .cta { position: absolute; left: 16px; right: 16px; bottom: calc(env(safe-area-inset-bottom, 0px) + 28px); }
 
@@ -356,10 +356,9 @@ let regState = "open";
 function applyStatus(s) {
   regState = s.state || "open";
   const open = regState === "open";
-  $("go-form").disabled = !open;
-  $("go-form").textContent = open ? "🎟️ 索票" : regState === "before" ? "🎟️ 索票即將開放" : "🎟️ 索票已截止";
-  $("cta-note").textContent = regState === "before" ? "索票將於 " + s.openAt + " 開放，到時候再掃一次 QR 就能索票 😊"
-    : regState === "closed" ? "索票已經截止了，謝謝你的支持 🙏" : "";
+  $("go-form").hidden = !open;   // 不開放時把索票按鈕藏起來（灰掉的按鈕會擋到海報上的日期）
+  $("cta-note").textContent = regState === "before" ? "🎟️ 索票將於 " + s.openAt + " 開放，到時候再來喔 😊"
+    : regState === "closed" ? "🎟️ 索票已經截止了，謝謝你的支持 🙏" : "";
   $("cta-note").hidden = open; $("go-find").hidden = open;
   $("tab-new").hidden = !open;
   if (!open && !$("s-form").hidden) showTab("find");
