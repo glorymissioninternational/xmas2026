@@ -86,6 +86,9 @@
   .choice label { margin: 0; font-weight: 500; display: flex; gap: 10px; align-items: center; padding: 12px; border: 1.5px solid var(--line); border-radius: 12px; cursor: pointer; }
   .choice input { width: 20px; height: 20px; accent-color: var(--blue); }
   .choice label:has(input:checked) { border-color: var(--blue); background: color-mix(in srgb, var(--blue) 10%, transparent); }
+  .q + .q, #q-hint + .q { margin-top: 20px; }
+  .qt { font-weight: 700; margin-bottom: 8px; line-height: 1.5; }
+  .qn { color: var(--gold-deep); margin-right: 6px; }
   .name-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-bottom: 8px; }
   .name-row button { width: 48px; padding: 0; background: transparent; color: var(--muted); border: 1.5px solid var(--line); }
   .msg { border-radius: 12px; padding: 10px 12px; font-size: .95rem; margin-top: 12px; }
@@ -134,21 +137,77 @@
         <button id="tab-find" role="tab" aria-selected="false">🔍 我已索票，查詢 QR</button>
       </div>
 
+      <!-- 2026-12-01 新朋友／會友分流：第 1 題選身分後才出現後面的題目；題號依畫面上看得到的題目重新編號
+           兩種身分都是 7 題：身分 → 分流 2 題 → 姓名、手機、Email、場次 -->
       <form id="f-new" class="card" novalidate>
-        <label for="phone">📱 手機號碼</label>
-        <input id="phone" type="tel" inputmode="numeric" maxlength="10" placeholder="09xxxxxxxx" autocomplete="tel">
-        <label for="email">✉️ Email（選填，會寄一份入場 QR 給你）</label>
-        <input id="email" type="email" inputmode="email" placeholder="可以不填" autocomplete="email">
-        <label>🎭 想看哪一場？（可以兩場都選）</label>
-        <div class="choice">
-          <label><input type="checkbox" name="session" value="12/25">12/25（五）晚上 7:30</label>
-          <label><input type="checkbox" name="session" value="12/26">12/26（六）晚上 6:30</label>
+        <div class="q" id="q-identity">
+          <div class="qt"><span class="qn"></span>這次是怎麼來到聖誕劇場的呢？</div>
+          <div class="choice">
+            <label><input type="radio" name="identity" value="新朋友">🎁 第一次來，或是受朋友邀請來的</label>
+            <label><input type="radio" name="identity" value="會友">⛪ 我平常就在 GMI 聚會</label>
+          </div>
         </div>
-        <label>👨‍👩‍👧 一起來的每一位（包含你自己）</label>
-        <div id="names"></div>
-        <button type="button" id="add-name" class="ghost small">＋ 再加一位</button>
+        <p id="q-hint" class="muted" style="margin-top:12px">選好上面這一題，就會出現下一步 😊</p>
+
+        <div class="q" data-branch="會友" hidden>
+          <div class="qt"><span class="qn"></span>你在哪一個牧區呢？</div>
+          <div class="choice">
+            <label><input type="radio" name="district" value="兒童牧區">🧒 兒童牧區</label>
+            <label><input type="radio" name="district" value="青年牧區">🧑 青年牧區</label>
+            <label><input type="radio" name="district" value="成人牧區">🧓 成人牧區</label>
+          </div>
+        </div>
+        <div class="q" data-branch="會友" hidden>
+          <div class="qt"><span class="qn"></span><label for="group" style="display:inline;margin:0">你在哪一個小組呢？</label></div>
+          <input id="group" type="text" maxlength="30" placeholder="請填小組名稱">
+        </div>
+
+        <div class="q" data-branch="新朋友" hidden>
+          <div class="qt"><span class="qn"></span>這次想認識不同年齡層的觀眾，請問你屬於哪個區間呢？</div>
+          <div class="choice">
+            <label><input type="radio" name="age" value="國高中生">🎒 國高中生</label>
+            <label><input type="radio" name="age" value="大學生">🎓 大學生</label>
+            <label><input type="radio" name="age" value="20-30歲">🌱 20-30歲</label>
+            <label><input type="radio" name="age" value="31-40歲">🌿 31-40歲</label>
+            <label><input type="radio" name="age" value="41-50歲">🌳 41-50歲</label>
+            <label><input type="radio" name="age" value="51歲以上">🌲 51歲以上</label>
+          </div>
+        </div>
+        <div class="q" data-branch="新朋友" hidden>
+          <div class="qt"><span class="qn"></span>如何得知《你愛的人不愛你》劇場相關資訊？（可複選）</div>
+          <div class="choice">
+            <label><input type="checkbox" name="channel" value="IG貼文(網路資訊)">📱 IG貼文(網路資訊)</label>
+            <label><input type="checkbox" name="channel" value="DM、海報紙本文宣">📰 DM、海報紙本文宣</label>
+            <label><input type="checkbox" name="channel" value="朋友介紹、邀請">🤝 朋友介紹、邀請</label>
+            <label><input type="checkbox" name="channel" value="埔頂公園快閃活動">🎶 埔頂公園快閃活動</label>
+            <label><input type="checkbox" name="channel" value="教會聖誕市集">🎄 教會聖誕市集</label>
+          </div>
+        </div>
+
+        <div class="q" data-common hidden>
+          <div class="qt"><span class="qn"></span>一起來的每一位的名字（包含你自己）</div>
+          <div id="names"></div>
+          <button type="button" id="add-name" class="ghost small">＋ 再加一位</button>
+        </div>
+        <div class="q" data-common hidden>
+          <div class="qt"><span class="qn"></span><label for="phone" style="display:inline;margin:0">聯絡電話（手機）</label></div>
+          <input id="phone" type="tel" inputmode="numeric" maxlength="10" placeholder="09xxxxxxxx" autocomplete="tel">
+        </div>
+        <div class="q" data-common hidden>
+          <div class="qt"><span class="qn"></span><label for="email" style="display:inline;margin:0">Email（入場 QR 會寄到這裡）</label></div>
+          <input id="email" type="email" inputmode="email" placeholder="name@example.com" autocomplete="email">
+        </div>
+        <div class="q" data-common hidden>
+          <div class="qt"><span class="qn"></span>想參加哪一場呢？（可複選）</div>
+          <div class="choice">
+            <label><input type="checkbox" name="session" value="12/25">🌟 12/25（五）開幕場</label>
+            <label><input type="checkbox" name="session" value="12/26">✨ 12/26（六）加映場</label>
+            <label><input type="checkbox" id="both">💫 兩場都參加</label>
+          </div>
+        </div>
+
         <div id="new-msg" class="msg err" hidden></div>
-        <button type="submit" id="submit" style="margin-top:16px">送出索票</button>
+        <button type="submit" id="submit" style="margin-top:16px" hidden>送出索票</button>
       </form>
 
       <form id="f-find" class="card" novalidate hidden>
@@ -209,8 +268,8 @@
 const API = "https://script.google.com/macros/s/AKfycbyWFiKDy7-UsMV18CU_EULFmCSyoSIG0YePSmfYpiv5psdZDgnP0IDpsiDwehhANtPO/exec";
 const $ = id => document.getElementById(id);
 const K = { watched: "xmas_watched", progress: "xmas_progress", mine: "xmas_mine" };
-const SESSIONS = { "12/25": "12/25（五）晚上 7:30", "12/26": "12/26（六）晚上 6:30" };
-const SHORT = { "12/25": "12/25（五）7:30", "12/26": "12/26（六）6:30" };
+const SESSIONS = { "12/25": "12/25（五）開幕場 19:30 入場", "12/26": "12/26（六）加映場 18:30 入場" };
+const SHORT = { "12/25": "12/25 開幕場", "12/26": "12/26 加映場" };
 // 場次可以複選（2026-12-01 Eamonn），後台存成「12/25、12/26」
 const sessLabel = s => String(s).split(/[、,]/).map(x => SESSIONS[x] || x).join("\n");
 const sessShort = s => String(s).split(/[、,]/).map(x => SHORT[x] || x).join("＋");
@@ -291,34 +350,80 @@ const cleanName = s => (s || "").replace(/\s+/g, "");
 function setMsg(id, text, cls) { $(id).textContent = text; $(id).hidden = !text; if (cls) $(id).className = "msg " + cls; }
 function busy(btn, on, text) { btn.disabled = on; btn.textContent = text; }
 
+// ---- 跳題與重新編號（2026-12-01）----
+const checked = name => [...document.querySelectorAll('input[name="' + name + '"]:checked')].map(i => i.value);
+const qNum = el => el.querySelector(".qn").textContent.replace(/\D/g, "");
+function applyBranch() {
+  const id = checked("identity")[0] || "";
+  document.querySelectorAll("#f-new .q[data-branch]").forEach(q => q.hidden = q.dataset.branch !== id);
+  document.querySelectorAll("#f-new .q[data-common]").forEach(q => q.hidden = !id);
+  $("q-hint").hidden = !!id; $("submit").hidden = !id;
+  let n = 0;
+  document.querySelectorAll("#f-new .q").forEach(q => { if (!q.hidden) q.querySelector(".qn").textContent = "Q" + (++n) + "."; });
+}
+// 換身分時，把另一邊已經填的答案清掉，不會一起送出
+document.querySelectorAll('input[name="identity"]').forEach(r => r.addEventListener("change", () => {
+  const id = checked("identity")[0];
+  document.querySelectorAll("#f-new .q[data-branch]").forEach(q => {
+    if (q.dataset.branch !== id) q.querySelectorAll("input").forEach(i => { if (i.type === "text") i.value = ""; else i.checked = false; });
+  });
+  applyBranch();
+}));
+// 場次：勾「兩場都參加」＝兩場都勾；兩場都勾了，「兩場都參加」也跟著勾；任何一場取消，它也取消
+$("both").addEventListener("change", () => document.querySelectorAll('input[name="session"]').forEach(i => i.checked = $("both").checked));
+document.querySelectorAll('input[name="session"]').forEach(i => i.addEventListener("change", () => {
+  $("both").checked = document.querySelectorAll('input[name="session"]:checked').length === 2;
+}));
+function resetForm(keep) {
+  $("f-new").reset(); $("names").innerHTML = ""; addName();
+  if (keep) { $("phone").value = keep.phone || ""; $("email").value = keep.email || ""; }
+  applyBranch();
+}
+applyBranch();
+
 let submitting = false;
 $("f-new").addEventListener("submit", async e => {
   e.preventDefault();
   if (submitting) return;                       // 防手快連點兩次（後台另外有加鎖）
+  const identity = checked("identity")[0];
+  const q = sel => qNum(document.querySelector(sel));
+  const body = { action: "register", identity };
+  if (!identity) return setMsg("new-msg", "請先選第 1 題喔");
+  if (identity === "會友") {
+    body.district = checked("district")[0]; body.group = $("group").value.trim();
+    if (!body.district) return setMsg("new-msg", "第 " + q('[data-branch="會友"]') + " 題：請選你的牧區");
+    if (!body.group) return setMsg("new-msg", "第 " + qNum(document.querySelectorAll('[data-branch="會友"]')[1]) + " 題：請填你的小組");
+  } else {
+    body.age = checked("age")[0]; body.channels = checked("channel");
+    if (!body.age) return setMsg("new-msg", "第 " + q('[data-branch="新朋友"]') + " 題：請選年齡區間");
+    if (!body.channels.length) return setMsg("new-msg", "第 " + qNum(document.querySelectorAll('[data-branch="新朋友"]')[1]) + " 題：請至少勾一個");
+  }
+  const commons = document.querySelectorAll("[data-common]");
   const phone = cleanPhone($("phone").value);
   const email = $("email").value.trim();
-  const sessions = [...document.querySelectorAll('input[name=session]:checked')].map(i => i.value);
+  const sessions = checked("session");
   const names = [...$("names").querySelectorAll("input")].map(i => cleanName(i.value)).filter(Boolean);
-  if (!phoneOk(phone)) return setMsg("new-msg", "手機號碼要是 09 開頭的 10 個數字喔");
-  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return setMsg("new-msg", "Email 好像少了什麼，再檢查一下；不想填也可以留空");
-  if (!sessions.length) return setMsg("new-msg", "請至少勾選一場想看的場次");
-  if (!names.length) return setMsg("new-msg", "請至少填一位的姓名");
+  if (!names.length) return setMsg("new-msg", "第 " + qNum(commons[0]) + " 題：請至少填一位的名字");
   const dupSelf = names.find((n, i) => names.indexOf(n) !== i);
   if (dupSelf) return setMsg("new-msg", "「" + dupSelf + "」填了兩次，請刪掉一個");
+  if (!phoneOk(phone)) return setMsg("new-msg", "第 " + qNum(commons[1]) + " 題：手機號碼要是 09 開頭的 10 個數字喔");
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return setMsg("new-msg", "第 " + qNum(commons[2]) + " 題：Email 好像少了什麼，再檢查一下");
+  if (!sessions.length) return setMsg("new-msg", "第 " + qNum(commons[3]) + " 題：請至少勾選一場");
+  Object.assign(body, { phone, email, sessions, names });
   setMsg("new-msg", "");
   submitting = true; busy($("submit"), true, "送出中，請稍等…");
   try {
-    const r = await api({ action: "register", phone, email, sessions, names });
+    const r = await api(body);
     if (!r.ok) {
       setMsg("new-msg", r.dup ? r.error + "！可以到「我已索票，查詢 QR」找回來" : r.error);
     } else {
       remember(phone, email, r.people);
-      $("names").innerHTML = ""; addName();
+      resetForm();
       openMine(r.people.length > r.added.length
         ? "加報成功 🎉 這次新增 " + r.added.length + " 位，現在一共 " + r.people.length + " 張，請再按一次「存到相簿」"
         : "索票成功 🎉 一共 " + r.people.length + " 張，請按「存到相簿」存起來");
       // 2026-12-01 Eamonn：有填 Email 就在送出的同時寄出 QR（存相簿仍由來賓自己按）
-      if (email) ready.then(() => sendMail(email, true));
+      ready.then(() => sendMail(email, true));   // Email 必填（2026-12-01）
     }
   } catch (err) {
     setMsg("new-msg", "網路好像不太穩，請再按一次送出（不會重複登記）");
@@ -451,9 +556,8 @@ async function sendMail(to, auto) {
 }
 
 $("addmore").addEventListener("click", () => {
-  const m = mine(); go("form"); showTab("new");
-  if (m.phone) $("phone").value = m.phone;
-  if (m.email) $("email").value = m.email;
+  // 加報時第 1 題重新選：同一群人裡有會友也有新朋友，可以分次用不同身分送出
+  const m = mine(); go("form"); showTab("new"); resetForm({ phone: m.phone, email: m.email });
 });
 $("reset").addEventListener("click", () => {
   if (confirm("清除這支手機記住的入場 QR 和看過影片的紀錄？（試算表裡的資料不會刪）")) { Object.values(K).forEach(drop); location.href = location.pathname; }
