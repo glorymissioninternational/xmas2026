@@ -16,7 +16,7 @@
 
   2026-11-30 版本是「測試表單」：整個流程已經連上 GAS「測試後台」（Eamonn 的 Gmail，試算表「聖誕劇場報名_測試後台」）。
   待換（正式版）：
-    - video.mp4：現在是 15 秒假影片 → 教會正式影片（1080×1920、MP4、30–40 秒、20MB 以內）
+    - video.mp4：✅ 2026-12-03 換成教會正式影片（20261202_GMI聖誕宣傳_V2.mov，1080×1080 正方形、41 秒，壓縮成 11.6MB 的 MP4）
     - 活動圖：現在是漸層示意 → 教會正式圖（1080×1920、JPG，最下面 300 像素不放重要內容）
     - API：現在指向測試後台 → 正式後台
     - 寄信：測試後台一律寄到 Eamonn 自己的信箱（網頁公開，避免被拿去亂寄）→ 正式版寄給填的人（排隊制，每天 100 位）
@@ -42,7 +42,10 @@
 
   /* ---------- 全螢幕：影片、活動頁 ---------- */
   .screen { position: fixed; inset: 0; }
-  #vid { width: 100%; height: 100%; object-fit: cover; display: block; background: #000; }
+  /* 2026-12-03 換上教會正式影片：1080×1080 正方形（不是 9:16）。改成完整顯示、置中，上下用海報的深藍色補滿，
+     不裁切兩側（影片裡的「Merry Christmas」和最後的海報文字都很寬，裁掉會看不完整） */
+  #s-video { background: #0b1d2a; }
+  #vid { width: 100%; height: 100%; object-fit: contain; display: block; background: #0b1d2a; }
   .sound { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 12px); right: 12px; border: 0; border-radius: 99px;
     padding: 8px 14px; font: inherit; font-weight: 600; background: rgba(0,0,0,.55); color: #fff; width: auto; }
   .vbottom { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 16px calc(env(safe-area-inset-bottom, 0px) + 16px);
@@ -123,7 +126,7 @@
 <body>
   <!-- 1. 影片 -->
   <section id="s-video" class="screen" hidden>
-    <video id="vid" src="video.mp4" playsinline webkit-playsinline muted autoplay preload="auto"></video>
+    <video id="vid" src="video.mp4?v=20261203" playsinline webkit-playsinline muted autoplay preload="auto"></video>
     <button id="sound" class="sound">🔊 開聲音</button>
     <div class="vbottom">
       <div class="bar"><div id="vbar"></div></div>
