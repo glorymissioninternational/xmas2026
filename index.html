@@ -16,14 +16,9 @@
     → 兩個頁籤（第一次索票／我已索票，查詢 QR）→ 我的入場 QR（上一張／下一張、存到相簿、寄到 Email、再加報家人）
     這支手機索過票，再掃就直接顯示我的入場 QR，不用重看影片。
 
-  2026-11-30 版本是「測試表單」：整個流程已經連上 GAS「測試後台」（Eamonn 的 Gmail，試算表「聖誕劇場報名_測試後台」）。
-  待換（正式版）：
-    - video.mp4：✅ 2026-12-03 換成教會正式影片（20261202_GMI聖誕宣傳_V2.mov，1080×1080 正方形、41 秒，壓縮成 11.6MB 的 MP4）
-    - 活動圖：現在是漸層示意 → 教會正式圖（1080×1920、JPG，最下面 300 像素不放重要內容）
-    - API：現在指向測試後台 → 正式後台
-    - 寄信：測試後台一律寄到 Eamonn 自己的信箱（網頁公開，避免被拿去亂寄）→ 正式版寄給填的人（排隊制，每天 100 位）
-    - 配色、文案：之後給 Eamonn 幾組配色挑
-  測試用網址參數：?replay=1 從影片重看；?reset=1 清掉這支手機記住的全部紀錄
+  2026-12-05 正式版：拿掉「測試中」標示與「清除這支手機的紀錄」按鈕；後台關閉測試模式，信寄給填表的人
+  （額度用完時每小時自動補寄）。影片＝教會正式影片（1080×1080 正方形、41 秒）；活動圖＝教會 9:16 海報。
+  工作人員測試用網址參數（不要印出來）：?replay=1 從影片重看；?reset=1 清掉這支手機記住的全部紀錄
   艾蒙定（可推翻）：影片先靜音自動播放，右上角「🔊 開聲音」（手機規定有聲音的影片不能自己開始播）
 -->
 <style>
@@ -157,7 +152,6 @@
   <!-- 3. 表單（兩個頁籤） -->
   <section id="s-form" class="page" hidden>
     <div class="wrap">
-      <span class="testtag">🧪 測試中：資料存在測試後台</span>
       <div class="tabs" role="tablist">
         <button id="tab-new" role="tab" aria-selected="true">✨ 第一次索票</button>
         <button id="tab-find" role="tab" aria-selected="false">🔍 我已索票，查詢 QR</button>
@@ -250,7 +244,6 @@
   <!-- 4. 我的入場 QR -->
   <section id="s-mine" class="page" hidden>
     <div class="wrap">
-      <span class="testtag">🧪 測試中</span>
       <div id="mine-note" class="msg info" hidden></div>
       <div class="card ticket">
         <span id="t-chip" class="chip"></span>
@@ -271,10 +264,8 @@
           <input id="mail-to" type="email" inputmode="email" placeholder="你的 Email">
           <button id="mail-send">寄出</button>
         </div>
-        <p class="muted">（測試中：信會寄到 Eamonn 的信箱，不會寄給你填的地址）</p>
       </div>
       <div id="mine-msg" class="msg info" hidden></div>
-      <button id="reset" class="link">🧪 清除這支手機的紀錄（測試用）</button>
     </div>
   </section>
 
@@ -310,7 +301,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 "use strict";
-// 測試後台（待換正式後台）
+// 後台（2026-12-05 正式切換，網址不變）
 const API = "https://script.google.com/macros/s/AKfycbyWFiKDy7-UsMV18CU_EULFmCSyoSIG0YePSmfYpiv5psdZDgnP0IDpsiDwehhANtPO/exec";
 const $ = id => document.getElementById(id);
 const K = { watched: "xmas_watched", progress: "xmas_progress", mine: "xmas_mine" };
@@ -637,7 +628,7 @@ async function sendMail(to, auto) {
       const fr = new FileReader(); fr.onload = () => res({ name: p.name, session: p.session, code: p.code, png: fr.result }); fr.readAsDataURL(files[i]);
     })));
     const r = await api({ action: "mail", email: to, phone: mine().phone, images });
-    setMsg("mine-msg", r.ok ? "✉️ 入場 QR 已經寄到 " + to + "（測試中：實際寄到 Eamonn 的信箱）"
+    setMsg("mine-msg", r.ok ? "✉️ 入場 QR 已經寄到 " + to + "，如果沒看到，請看一下垃圾郵件匣"
       : (r.queued ? "今天寄信的人太多了，我們會在明天寄出 🙏" : r.error), r.ok || r.queued ? "info" : "err");
     if (r.ok) $("mailbox").hidden = true;
   } catch (err) { setMsg("mine-msg", auto ? "Email 沒有寄成功，可以按「寄到 Email」再寄一次" : "網路好像不太穩，請再按一次寄出", "err"); }
@@ -645,9 +636,6 @@ async function sendMail(to, auto) {
   $("mail").disabled = false; $("mail").textContent = "✉️ 寄到 Email";
 }
 
-$("reset").addEventListener("click", () => {
-  if (confirm("清除這支手機記住的入場 QR 和看過影片的紀錄？（試算表裡的資料不會刪）")) { Object.values(K).forEach(drop); location.href = location.pathname; }
-});
 
 // ================= 開頭：這支手機索過票了嗎？ =================
 if (mine().people.length) openMine("這支手機記得你索過票，所以不用再看影片 😊");
