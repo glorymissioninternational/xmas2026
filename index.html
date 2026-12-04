@@ -122,6 +122,12 @@
   .mailrow button { width: auto; }
   .sheet { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: grid; place-items: end center; z-index: 10; }
   .sheet .panel { background: var(--card); width: 100%; max-width: 520px; max-height: 88vh; overflow: auto; border-radius: 20px 20px 0 0; padding: 18px 16px 28px; display: grid; gap: 12px; }
+  .privacy-note { margin: 18px 0 0; font-size: .85rem; color: var(--muted); line-height: 1.6; }
+  .privacy-note a { color: var(--blue-deep); font-weight: 600; margin-left: 4px; white-space: nowrap; }
+  .privacy h1 { font-size: 1.2rem; margin: 0; }
+  .privacy h2 { font-size: 1rem; margin: 6px 0 -6px; color: var(--blue-deep); }
+  .privacy p { margin: 0; line-height: 1.7; }
+  .privacy a { color: var(--blue-deep); }
   .sheet img { width: 100%; border-radius: 12px; border: 1px solid var(--line); }
 </style>
 </head>
@@ -226,6 +232,8 @@
           </div>
         </div>
 
+        <!-- 個資小提醒（2026-12-04 Eamonn 定：只放說明、不加勾選；完整說明做成「個資相關說明」連結） -->
+        <p id="privacy-note" class="privacy-note" hidden>🔒 你填的資料只會用在這次聖誕劇場的索票、入場和會後關懷，不會提供給其他人。<a href="#" id="privacy-link">個資相關說明</a></p>
         <div id="new-msg" class="msg err" hidden></div>
         <button type="submit" id="submit" style="margin-top:16px" hidden>送出索票</button>
       </form>
@@ -271,6 +279,24 @@
   </section>
 
   <!-- 存圖備案：顯示圖片讓人長按儲存 -->
+  <!-- 個資相關說明（點連結才顯示；文字定案版見 2026-12-04_個資說明草稿.md） -->
+  <div id="privacy-sheet" class="sheet" hidden role="dialog" aria-labelledby="privacy-title">
+    <div class="panel privacy">
+      <h1 id="privacy-title">🔒 個資相關說明</h1>
+      <p>謝謝你願意留下資料 😊<br>這些資料由 GMI 大溪榮美教會保管，只用在這次「2026 聖誕劇場《你愛的人不愛你》」。</p>
+      <h2>📝 我們會收到哪些資料</h2>
+      <p>姓名、手機號碼、Email、想參加的場次；新朋友會再多填年齡區間和得知活動的管道，會友會再多填牧區和小組。</p>
+      <h2>💡 會用來做什麼</h2>
+      <p>・幫你索票、寄送入場 QR，活動當天報到入場<br>・統計人數，讓活動越辦越好<br>・活動結束後，關心你看完劇場的感受</p>
+      <h2>🤝 我們會好好保管</h2>
+      <p>資料只有教會同工會使用，不會提供給其他人。<br>活動結束後保存一年，之後就會刪除。</p>
+      <h2>📞 你隨時可以</h2>
+      <p>查詢、修改，或請我們停止使用、刪除你的資料，歡迎來電 <a href="tel:033806644">03-3806644</a>。</p>
+      <p class="muted">如果必填的資料沒有填，就沒辦法完成索票喔。</p>
+      <button id="privacy-close">我知道了</button>
+    </div>
+  </div>
+
   <div id="sheet" class="sheet" hidden>
     <div class="panel">
       <p id="sheet-inapp" class="msg err" hidden>你現在是在 Facebook／Instagram 等 App 裡面打開，沒辦法直接存到相簿。請點右上角「⋯」選「用瀏覽器開啟」，再到「🔍 我已索票，查詢 QR」輸入手機號碼，就能一鍵存到相簿。</p>
@@ -410,7 +436,7 @@ function applyBranch() {
   const id = checked("identity")[0] || "";
   document.querySelectorAll("#f-new .q[data-branch]").forEach(q => q.hidden = q.dataset.branch !== id);
   document.querySelectorAll("#f-new .q[data-common]").forEach(q => q.hidden = !id);
-  $("q-hint").hidden = !!id; $("submit").hidden = !id;
+  $("q-hint").hidden = !!id; $("submit").hidden = !id; $("privacy-note").hidden = !id;
   showTags();
   let n = 0;
   document.querySelectorAll("#f-new .q").forEach(q => { if (!q.hidden) q.querySelector(".qn").textContent = "Q" + (++n) + "."; });
@@ -589,6 +615,10 @@ function showSheet() {
   $("sheet").hidden = false;
 }
 $("sheet-close").addEventListener("click", () => { $("sheet").hidden = true; });
+// 個資相關說明：點連結打開、按「我知道了」或點外面關閉（表單填到一半的內容不會不見）
+$("privacy-link").addEventListener("click", e => { e.preventDefault(); $("privacy-sheet").hidden = false; });
+$("privacy-close").addEventListener("click", () => { $("privacy-sheet").hidden = true; });
+$("privacy-sheet").addEventListener("click", e => { if (e.target === $("privacy-sheet")) $("privacy-sheet").hidden = true; });
 
 // 寄到 Email
 $("mail").addEventListener("click", () => { $("mailbox").hidden = !$("mailbox").hidden; $("mail-to").value = $("mail-to").value || mine().email || ""; });
