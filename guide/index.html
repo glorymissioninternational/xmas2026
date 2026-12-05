@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>聖誕劇場 掃碼報到 工作人員教學</title>
+<!--
+  工作人員一頁教學（2026-12-05）
+  網址：https://glorymissioninternational.github.io/xmas2026/guide/ （給同工看，可以傳 LINE，也可以印成 A4）
+  ⚠️ 這頁是公開網頁：PIN 不寫在這裡，由現場負責人口頭告知
+  【待填】的地方等 Eamonn 提供：每天的貼紙顏色、服務台位置、現場負責人
+-->
+<style>
+  :root { --bg: #f6f4f0; --card: #fff; --fg: #1d2420; --muted: #5d6862; --line: #e0e3df; --navy: #0f2636; --gold: #b8862b;
+    --ok: #1f8a4c; --warn: #d9a400; --bad: #c0392b; --member: #4f6578;
+    --font: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--fg); font: 16px/1.65 var(--font);
+    padding: calc(env(safe-area-inset-top, 0px) + 12px) max(14px, env(safe-area-inset-right, 0px)) 32px max(14px, env(safe-area-inset-left, 0px)); }
+  .wrap { max-width: 760px; margin: 0 auto; display: grid; gap: 12px; }
+  header { background: var(--navy); color: #f3e7c9; border-radius: 16px; padding: 16px 18px; display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; }
+  header h1 { margin: 0; font-size: 1.3rem; }
+  header p { margin: 4px 0 0; font-size: .9rem; opacity: .9; }
+  #qr { background: #fff; padding: 6px; border-radius: 8px; }
+  #qr canvas, #qr img { display: block; width: 92px; height: 92px; }
+  .qr-cap { font-size: .7rem; text-align: center; margin-top: 2px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+  h2 { margin: 0 0 8px; font-size: 1.08rem; color: var(--navy); }
+  h2 .n { display: inline-grid; place-items: center; width: 1.6em; height: 1.6em; border-radius: 50%; background: var(--gold); color: #fff; font-size: .85rem; margin-right: 6px; vertical-align: 1px; }
+  ol, ul { margin: 0; padding-left: 1.3em; }
+  li { margin: 3px 0; }
+  .url { font-family: Consolas, monospace; background: var(--bg); padding: 2px 6px; border-radius: 6px; word-break: break-all; }
+  .lights { display: grid; gap: 8px; }
+  .light { display: grid; grid-template-columns: 92px 1fr; gap: 10px; align-items: center; border-radius: 12px; padding: 8px 10px; }
+  .light b.tag { display: block; text-align: center; color: #fff; border-radius: 10px; padding: 6px 4px; font-size: .95rem; }
+  .ok b.tag { background: var(--ok); } .vip b.tag { background: linear-gradient(160deg, #1f8a4c, #b8862b); }
+  .warn b.tag { background: var(--warn); color: #2a2000; } .bad b.tag { background: var(--bad); } .mem b.tag { background: var(--member); }
+  .light div { font-size: .95rem; }
+  .todo { background: #fff4d6; color: #5a4300; border-radius: 6px; padding: 0 4px; font-weight: 700; }
+  .tip { background: #eef5f1; border-radius: 10px; padding: 8px 12px; font-size: .92rem; margin-top: 8px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 640px) { .grid2 { grid-template-columns: 1fr; } }
+  footer { text-align: center; color: var(--muted); font-size: .85rem; }
+  /* 印成 A4：縮小字級、不留背景色塊以外的陰影 */
+  @media print {
+    @page { size: A4; margin: 10mm; }
+    body { background: #fff; padding: 0; font-size: 11.5px; line-height: 1.5; }
+    .wrap { gap: 6px; max-width: none; }
+    section { padding: 8px 10px; break-inside: avoid; }
+    header { padding: 10px 12px; }
+    .light { padding: 4px 6px; grid-template-columns: 80px 1fr; }
+    .grid2 { grid-template-columns: 1fr 1fr; gap: 6px; }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>🎄 聖誕劇場 掃碼報到｜工作人員教學</h1>
+      <p>12/25（五）19:30 入場 ｜ 12/26（六）18:30 入場<br>每個入口 2 人一組：一人掃碼、一人貼貼紙</p>
+    </div>
+    <div><div id="qr"></div><div class="qr-cap">掃我開掃描頁</div></div>
+  </header>
+
+  <div class="grid2">
+    <section>
+      <h2><span class="n">1</span>出發前準備</h2>
+      <ul>
+        <li>手機充飽電，帶<b>行動電源</b></li>
+        <li>關掉<b>省電模式</b>，螢幕亮度調高</li>
+        <li>確認有網路（Wi-Fi 或行動網路）</li>
+        <li>今天的貼紙顏色：12/25 <span class="todo">【待填】</span>、12/26 <span class="todo">【待填】</span></li>
+      </ul>
+    </section>
+
+    <section>
+      <h2><span class="n">2</span>打開掃描頁</h2>
+      <ol>
+        <li>掃右上角的 QR，或打開<br><span class="url">glorymissioninternational.github.io/xmas2026/scan/</span></li>
+        <li>從 LINE 點開會<b>自動跳到 Chrome／Safari</b>，沒跳的話按黃框「用手機瀏覽器開啟」</li>
+        <li>輸入 <b>PIN</b>（現場負責人口頭告知）</li>
+        <li>「這支手機的名字」填 <b>1號機、2號機…</b>，每支不要一樣</li>
+        <li>確認上方場次是<b>今天這一場</b></li>
+      </ol>
+    </section>
+  </div>
+
+  <section>
+    <h2><span class="n">3</span>開始掃碼</h2>
+    <ul>
+      <li>按「📷 開始掃碼」→ 手機問要不要使用相機，請按<b>允許</b></li>
+      <li>來賓把手機上的入場 QR 調亮、對準方框，聽到「嗶」看畫面顏色就好</li>
+      <li>畫面停 1～2 秒會自動回到掃碼，<b>不用按任何按鈕</b>，直接掃下一位</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2><span class="n">4</span>看燈號怎麼做</h2>
+    <div class="lights">
+      <div class="light ok"><b class="tag">🟢 綠燈</b><div>正常報到 → 貼今天顏色的貼紙，放行</div></div>
+      <div class="light vip"><b class="tag">⭐ VIP</b><div>新朋友 → 貼紙、放行，<b>帶到 VIP 保留座位</b></div></div>
+      <div class="light warn"><b class="tag">🟡 黃燈</b><div>都可以放行，看畫面的字：<br>
+        ・「今天已在 ○號機報到」→ 看他身上<b>有沒有貼紙</b>，沒有的話確認是不是本人<br>
+        ・「原報名 12/26 場」→ 來的不是報名的那場，照樣放行<br>
+        ・「這是第 2 次入場」→ 前一天看過又來，歡迎，放行</div></div>
+      <div class="light bad"><b class="tag">🔴 紅燈</b><div>查無此碼／不是這個活動的 QR → 請他到<b>服務台</b><span class="todo">【待填：位置】</span></div></div>
+    </div>
+  </section>
+
+  <div class="grid2">
+    <section>
+      <h2><span class="n">5</span>拿紙本票的長輩</h2>
+      <ul>
+        <li>拿<b>實體票</b>的人<b>直接放行</b>，不用掃</li>
+        <li>每一位按一下掃描頁的<br>「⭐ 實體票 VIP 新朋友 +1」或「💙 實體票 會友 +1」</li>
+        <li>按錯了 → 按「↩ 按錯了，扣回」（只扣最後一下）</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2><span class="n">6</span>服務台</h2>
+      <ul>
+        <li><b>找不到 QR</b>：請他打開索票網址 → 「🔍 我已索票，查詢 QR」→ 輸入索票時的手機號碼</li>
+        <li><b>掃不到</b>：掃描頁「🔍 服務台」輸入 QR 下面的 6 碼</li>
+        <li><b>沒帶手機</b>：在「🔍 服務台」打姓名或手機號碼搜尋 → 按「報到」</li>
+      </ul>
+    </section>
+  </div>
+
+  <section>
+    <h2><span class="n">7</span>遇到問題</h2>
+    <ul>
+      <li><b>相機打不開／說權限被封鎖</b>：<br>
+        Android：點網址列左邊的圖示 →「權限」或「網站設定」→「相機」改「允許」→ 重新整理<br>
+        iPhone：「設定」→「Safari」→「相機」改「詢問」或「允許」→ 回來重新整理</li>
+      <li><b>網路斷了</b>：照常掃！紀錄會先存在手機，上方顯示「○ 筆先存在手機」，網路恢復會自動送出</li>
+      <li><b>畫面卡住</b>：重新整理就好，已掃的紀錄不會不見</li>
+      <li><b>不要按「登出」</b>：還沒送出的紀錄會不見</li>
+      <li>系統有更新時，負責人會通知大家<b>重新整理</b></li>
+      <li>其他問題找現場負責人 <span class="todo">【待填：姓名／電話】</span></li>
+    </ul>
+    <p class="tip">💡 上方三個數字是「這場 VIP／會友／總人數」，所有手機加總，每 5 秒更新一次。</p>
+  </section>
+
+  <footer>GMI大溪榮美教會｜2026 聖誕劇場《你愛的人不愛你》</footer>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+// 印在教學上的 QR：打開工作人員掃描頁
+try { new QRCode(document.getElementById("qr"), { text: "https://glorymissioninternational.github.io/xmas2026/scan/", width: 184, height: 184, correctLevel: QRCode.CorrectLevel.M }); } catch (e) {}
+</script>
+</body>
+</html>
