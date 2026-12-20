@@ -11,8 +11,9 @@
   - PIN 另一組（試算表「設定」B6），不寫在這個公開網頁裡
   - 名單一開始就下載到手機，搜尋在手機裡做（打一個字就有結果、不用等網路）
   - 送出不用等：先存在手機，每 5 秒送回後台（跟掃描頁一樣）
-  - 只列新朋友；電話只顯示末 4 碼；新朋友本人同意才向後台要完整號碼
-  - 同名：問「是誰幫你報名的？」，可選其中一位／兩位都是（合併）／不確定（同名待確認）
+  - 只列新朋友；當天電話只顯示末 4 碼（陪談人員看不到完整號碼）
+  - 同名（2026-12-20 晚 Eamonn 修正）：不合併，每一筆各一張卡，標「同名 N 筆」提醒問「是誰幫你報名的？」，點一筆就只記那一筆
+  - 活動後「我的陪談名單」：後台「設定」B8 開放後，只拿得到自己陪談的新朋友（姓名、電話；沒電話時顯示會友填表人或「無聯繫方式」）
 -->
 <style>
   :root { --bg: #f5f6f4; --card: #fff; --fg: #1d2420; --muted: #5d6862; --line: #d9dfda; --navy: #0f2636; --gold: #b8862b;
@@ -96,25 +97,19 @@
     <div id="res" class="res"></div>
     <button id="add" class="add">＋ 名單上找不到，新增一位</button>
     <details class="card">
-      <summary><b>📋 我記錄過的</b></summary>
+      <summary><b>📝 這支手機今天記錄過的</b></summary>
       <ol id="mine"></ol>
     </details>
+    <section class="card">
+      <button id="mylist-btn" class="ghost">📞 我的陪談名單（活動結束後開放）</button>
+      <div id="mylist" class="res" hidden></div>
+    </section>
     <div class="row">
       <button id="reload" class="ghost small">🔄 重新下載名單</button>
       <button id="logout" class="ghost small">登出</button>
     </div>
     <p class="muted" id="foot"></p>
   </section>
-</div>
-
-<!-- 同名：請問是誰幫你報名的？ -->
-<div id="s-choose" class="sheet" hidden>
-  <div class="panel">
-    <h2 id="c-title"></h2>
-    <p class="muted" style="margin:0">名單上有同名的人。請問新朋友：<b>「請問是誰幫你報名的？」</b></p>
-    <div id="c-list" class="choose"></div>
-    <button id="c-cancel" class="ghost">返回</button>
-  </div>
 </div>
 
 <!-- 記錄卡片 -->
@@ -128,9 +123,7 @@
 
     <div id="r-self" class="regphone" hidden>
       <div>報名時留的手機（新朋友本人）：<b id="r-last4"></b></div>
-      <button id="r-usereg" type="button" class="ghost">✅ 新朋友同意，就用這支</button>
-      <button id="r-reveal" type="button" class="ghost small">顯示完整號碼（新朋友同意後才按）</button>
-      <div id="r-full" hidden></div>
+      <button id="r-usereg" type="button" class="ghost">✅ 新朋友同意，之後用這支聯繫</button>
     </div>
     <div id="r-other" class="hint" hidden></div>
     <div>
@@ -171,6 +164,8 @@ if (/Line\//i.test(navigator.userAgent)) {
   if (new URLSearchParams(location.search).get("openExternalBrowser") !== "1") location.replace(u.toString());
 }
 
+// 這支手機的代號：登出也不清掉，用來分辨「兩位陪談人員取了一樣的名字」
+const device = load("care_device", "") || (() => { const d = "D" + Math.random().toString(36).slice(2, 10); save("care_device", d); return d; })();
 let pin = load(SKEY.pin, ""), who = load(SKEY.who, "");
 let people = [], cared = load(SKEY.cared, {}), queue = load(SKEY.queue, []), mine = load(SKEY.mine, []);
 // people 每筆：[代碼, 姓名, 場次, 填表人, 手機末4, 是否本人報名, 已報到的場次]
@@ -190,9 +185,10 @@ async function api(body) {
 function toast(t) { $("toast").textContent = t; $("toast").hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => $("toast").hidden = true, 2500); }
 
 // ---- 登入／名單 ----
-async function downloadRoster() {
-  const r = await api({ action: "careRoster", pin });
+async function downloadRoster(checkName) {
+  const r = await api({ action: "careRoster", pin, counselor: who, device });
   if (!r.ok) throw Object.assign(new Error(r.error), { pinError: r.pinError });
+  if (checkName && r.nameTaken) throw new Error("「" + who + "」這個名字已經有另一支手機在用了。\n請加上姓氏或小組，例如「" + who + "-喜樂組」，活動後才不會跟別人的陪談名單混在一起");
   setPeople(r.people); cared = r.cared; save(SKEY.cared, cared);
   $("foot").textContent = "名單：新朋友 " + people.length + " 位，" + new Date().toLocaleTimeString("zh-TW", { hour12: false }) + " 更新";
   search();
@@ -201,7 +197,7 @@ $("login").addEventListener("click", async () => {
   pin = $("pin").value.trim(); who = $("who").value.trim();
   if (!pin || !who) return showLoginErr("請輸入 PIN 和你的名字");
   $("login").disabled = true; $("login").textContent = "下載中…";
-  try { await downloadRoster(); save(SKEY.pin, pin); save(SKEY.who, who); enterMain(); }
+  try { await downloadRoster(true); save(SKEY.pin, pin); save(SKEY.who, who); enterMain(); }
   catch (e) { showLoginErr(e.name === "AbortError" ? "網路太慢，請再試一次" : e.message); }
   $("login").disabled = false; $("login").textContent = "下載名單，開始陪談";
 });
@@ -235,99 +231,76 @@ async function sync() {
   } catch (e) { setSync("⚠️ 網路不通，" + queue.length + " 筆先存在手機", true); }
   syncing = false;
 }
-function pendingCared() { const m = {}; queue.forEach(q => q.codes.forEach(c => { m[c] = q.counselor; })); return m; }
+function pendingCared() { const m = {}; queue.forEach(q => { if (q.code) m[q.code] = q.counselor; }); return m; }
 function setSync(t, warn) { $("sync").textContent = t; $("sync").className = "sync" + (warn ? " warn" : ""); }
 
-// ---- 搜尋：打一個字就在手機裡篩（不用等網路）；同名放在同一張卡片 ----
+// ---- 搜尋：打一個字就在手機裡篩（不用等網路）；同名不合併，每一筆各一張卡（點一筆就只記那一筆）----
 $("q").addEventListener("input", search);
 function search() {
   const q = $("q").value.trim(); $("res").innerHTML = "";
   if (!q) return;
-  const groups = new Map();
-  people.filter(p => p.name.includes(q)).forEach(p => { if (!groups.has(p.name)) groups.set(p.name, []); groups.get(p.name).push(p); });
-  if (!groups.size) { $("res").innerHTML = '<p class="muted">找不到「' + esc(q) + '」，可能填了暱稱，可以換一個字搜尋，或按下面「新增一位」</p>'; return; }
-  [...groups.values()].slice(0, 40).forEach(list => {
+  const hits = people.filter(p => p.name.includes(q));
+  if (!hits.length) { $("res").innerHTML = '<p class="muted">找不到「' + esc(q) + '」，可能填了暱稱，可以換一個字搜尋，或按下面「新增一位」</p>'; return; }
+  const count = {}; people.forEach(p => { count[p.name] = (count[p.name] || 0) + 1; });
+  hits.sort((a, b) => a.name.localeCompare(b.name, "zh-Hant") || (b.checked.includes(today) - a.checked.includes(today)));
+  if (hits.some(p => count[p.name] > 1)) $("res").insertAdjacentHTML("beforeend", '<p class="hint" style="margin:0">有同名的人：請問新朋友<b>「是誰幫你報名的？」</b>，再點那一位</p>');
+  hits.slice(0, 40).forEach(p => {
     const b = document.createElement("button"); b.className = "hit"; b.type = "button";
-    const done = list.map(p => cared[p.code]).filter(Boolean);
-    b.innerHTML = '<span class="nm">' + esc(list[0].name) +
-      (list.length > 1 ? '<span class="badge b-dup">同名 ' + list.length + ' 筆</span>' : "") +
-      (done.length ? '<span class="badge b-done">✔ 已由 ' + esc(done[0]) + ' 陪談</span>' : "") + "</span>" +
-      list.map(p => '<span class="sub">' + esc(p.session) + "｜" + (p.self ? "本人報名" : "填表人 " + esc(p.filler)) + "（…" + esc(p.last4) + "）" +
-        (p.checked.includes(today) ? ' <span class="badge b-in">今天已報到</span>' : "") + "</span>").join("");
-    b.addEventListener("click", () => list.length > 1 ? openChoose(list) : openRec({ people: list, source: "原報名" }));
+    b.innerHTML = '<span class="nm">' + esc(p.name) +
+      (count[p.name] > 1 ? '<span class="badge b-dup">同名 ' + count[p.name] + ' 筆</span>' : "") +
+      (cared[p.code] ? '<span class="badge b-done">✔ 已由 ' + esc(cared[p.code]) + ' 陪談</span>' : "") + "</span>" +
+      '<span class="sub">' + (p.self ? "本人報名" : "填表人 <b>" + esc(p.filler) + "</b>") + "（…" + esc(p.last4) + "）｜" + esc(p.session) +
+      (p.checked.includes(today) ? ' <span class="badge b-in">今天已報到</span>' : "") + "</span>";
+    b.addEventListener("click", () => openRec({ person: p, source: "原報名" }));
     $("res").appendChild(b);
   });
 }
-
-// ---- 同名：請問是誰幫你報名的？ ----
-function openChoose(list) {
-  $("c-title").textContent = list[0].name + "（同名 " + list.length + " 筆）";
-  $("c-list").innerHTML = "";
-  const add = (html, fn) => { const b = document.createElement("button"); b.type = "button"; b.innerHTML = html; b.addEventListener("click", () => { $("s-choose").hidden = true; fn(); }); $("c-list").appendChild(b); };
-  list.forEach(p => add((p.self ? "自己報名的" : "填表人：" + esc(p.filler)) + '<span class="sub">' + esc(p.session) + "｜手機 …" + esc(p.last4) +
-    (p.checked.includes(today) ? "｜今天已報到" : "") + (cared[p.code] ? "｜已由 " + esc(cared[p.code]) + " 陪談" : "") + "</span>",
-    () => openRec({ people: [p], source: "原報名" })));
-  add("👥 這幾筆都是同一個人<span class=\"sub\">每一筆都會記上決志和茶會</span>", () => openRec({ people: list, source: "原報名（同名合併）" }));
-  add("❓ 不確定<span class=\"sub\">先記下來，事後由同工確認是哪一筆</span>", () => openRec({ people: list, source: "同名待確認" }));
-  $("s-choose").hidden = false;
-}
-$("c-cancel").addEventListener("click", () => { $("s-choose").hidden = true; });
 
 // ---- 記錄卡片 ----
 let cur = null, tea = "", useReg = false;
 function openRec(ctx) {
   cur = ctx; tea = ""; useReg = false;
-  const isAdd = ctx.source === "追加", one = ctx.people.length === 1 ? ctx.people[0] : null;
-  $("r-name").textContent = isAdd ? "新增一位新朋友" : ctx.people[0].name;
-  $("r-src").textContent = ctx.source; $("r-src").className = "src" + (isAdd || ctx.source === "同名待確認" ? " add-src" : "");
+  const isAdd = ctx.source === "追加", p = ctx.person;
+  $("r-name").textContent = isAdd ? "新增一位新朋友" : p.name;
+  $("r-src").textContent = isAdd ? "追加" : (p.self ? "本人報名" : "填表人 " + p.filler);
+  $("r-src").className = "src" + (isAdd ? " add-src" : "");
   $("r-namebox").hidden = !isAdd; $("r-newname").value = "";
-  // 本人報名：只顯示末 4 碼；同意才用這支／才顯示完整號碼。同行者：提醒要另外問（報名時的手機是填表人的）
-  $("r-self").hidden = !(one && one.self);
-  $("r-full").hidden = true; $("r-full").textContent = ""; $("r-reveal").disabled = false;
-  $("r-usereg").textContent = "✅ 新朋友同意，就用這支"; $("r-usereg").setAttribute("aria-pressed", "false");
-  if (one && one.self) $("r-last4").textContent = "…" + one.last4;
-  const other = !isAdd && !(one && one.self);
-  $("r-other").hidden = !other;
-  if (other) $("r-other").textContent = one
-    ? "⚠️ 報名時留的手機是填表人「" + one.filler + "」的，請詢問新朋友本人的手機"
-    : "⚠️ 同名的資料還沒確定是哪一筆，請詢問新朋友本人的手機";
+  // 本人報名：只顯示末 4 碼，同意才在活動後用這支聯繫。別人幫忙報名：提醒要另外問（報名時的手機是填表人的）
+  $("r-self").hidden = !(p && p.self);
+  $("r-usereg").textContent = "✅ 新朋友同意，之後用這支聯繫"; $("r-usereg").setAttribute("aria-pressed", "false"); $("r-usereg").style.background = "";
+  if (p && p.self) $("r-last4").textContent = "…" + p.last4;
+  $("r-other").hidden = !(p && !p.self);
+  if (p && !p.self) $("r-other").textContent = "⚠️ 報名時留的手機是填表人「" + p.filler + "」的，請詢問新朋友本人的手機";
   $("r-phone").value = "";
   document.querySelectorAll("#r-tea button").forEach(b => b.setAttribute("aria-pressed", "false"));
   $("r-err").hidden = true;
   $("s-rec").hidden = false;
 }
-$("add").addEventListener("click", () => openRec({ people: [], source: "追加" }));
+$("add").addEventListener("click", () => openRec({ person: null, source: "追加" }));
 $("r-cancel").addEventListener("click", () => { $("s-rec").hidden = true; });
 document.querySelectorAll("#r-tea button").forEach(b => b.addEventListener("click", () => {
   tea = b.dataset.v; document.querySelectorAll("#r-tea button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
 }));
 $("r-usereg").addEventListener("click", () => {
   useReg = !useReg; $("r-usereg").setAttribute("aria-pressed", String(useReg));
-  $("r-usereg").textContent = useReg ? "✅ 已選：用報名時的這支手機（再按一次取消）" : "✅ 新朋友同意，就用這支";
+  $("r-usereg").textContent = useReg ? "✅ 已選：之後用報名時的這支聯繫（再按一次取消）" : "✅ 新朋友同意，之後用這支聯繫";
   $("r-usereg").style.background = useReg ? "#e3f1ea" : "";
-});
-$("r-reveal").addEventListener("click", async () => {
-  $("r-reveal").disabled = true; $("r-reveal").textContent = "讀取中…";
-  try {
-    const r = await api({ action: "careReveal", pin, code: cur.people[0].code });
-    $("r-full").textContent = r.ok ? "完整號碼：" + r.phone : r.error; $("r-full").hidden = false;
-  } catch (e) { $("r-full").textContent = "網路不通，請稍後再試"; $("r-full").hidden = false; $("r-reveal").disabled = false; }
-  $("r-reveal").textContent = "顯示完整號碼（新朋友同意後才按）";
 });
 
 function errRec(t) { $("r-err").textContent = t; $("r-err").hidden = false; }
 function commit(noPhone) {
   const isAdd = cur.source === "追加";
-  const name = isAdd ? $("r-newname").value.replace(/\s+/g, "") : cur.people[0].name;
+  const name = isAdd ? $("r-newname").value.replace(/\s+/g, "") : cur.person.name;
   const phone = $("r-phone").value.replace(/\D/g, "");
   if (isAdd && !name) return errRec("請填新朋友的名字");
   if (!tea) return errRec("請先選 12/27 茶會：參加／不參加／再考慮");
   if (!noPhone && !useReg && !/^09\d{8}$/.test(phone)) return errRec("請填 09 開頭的 10 碼手機；新朋友不想留電話，就長按下面的紅色按鈕");
-  const rec = { time: stamp(), counselor: who, source: cur.source, codes: cur.people.map(p => p.code), name,
+  const rec = { time: stamp(), counselor: who, device, source: cur.source, code: isAdd ? "" : cur.person.code, name,
     phone: noPhone ? "" : phone, useRegPhone: !noPhone && useReg && !phone, noPhone: !!noPhone, tea };
   queue.push(rec); save(SKEY.queue, queue);
-  rec.codes.forEach(c => { cared[c] = who; }); save(SKEY.cared, cared);
-  mine.unshift(rec.time.slice(11, 16) + " " + name + "｜茶會：" + tea + (noPhone ? "｜不願留電話" : "") + "｜" + cur.source);
+  if (rec.code) { cared[rec.code] = who; save(SKEY.cared, cared); }
+  mine.unshift(rec.time.slice(11, 16) + " " + name + (isAdd ? "（追加）" : "（" + (cur.person.self ? "本人報名" : "填表人 " + cur.person.filler) + "）") +
+    "｜茶會：" + tea + (noPhone ? "｜不願留電話" : ""));
   mine = mine.slice(0, 80); save(SKEY.mine, mine); renderMine();
   setSync("⏳ 還有 " + queue.length + " 筆待送", true);
   $("s-rec").hidden = true;
@@ -350,6 +323,33 @@ $("r-save").addEventListener("click", () => commit(false));
   ["pointerup", "pointerleave", "pointercancel"].forEach(ev => btn.addEventListener(ev, stop));
   btn.addEventListener("contextmenu", e => e.preventDefault());
 })();
+
+// ---- 活動後：我的陪談名單（後台「設定」B8 開放後才拿得到；只有自己陪談的）----
+$("mylist-btn").addEventListener("click", async () => {
+  const btn = $("mylist-btn"), box = $("mylist");
+  if (queue.length) { await sync(); }
+  btn.disabled = true; btn.textContent = "讀取中…";
+  try {
+    const r = await api({ action: "careMine", pin, counselor: who });
+    box.hidden = false; box.innerHTML = "";
+    if (!r.ok) box.innerHTML = '<div class="errbox">' + esc(r.error) + "</div>";
+    else if (!r.open) box.innerHTML = '<p class="muted">名單還沒開放，活動結束後再來看 🙏</p>';
+    else if (!r.list.length) box.innerHTML = '<p class="muted">後台查不到「' + esc(who) + '」陪談的紀錄（名字要跟陪談時登入的一樣）</p>';
+    else {
+      const rank = x => x.phone ? 0 : x.member ? 1 : 2;
+      r.list.sort((a, b) => rank(a) - rank(b));
+      box.insertAdjacentHTML("beforeend", '<p class="muted" style="margin:0">共 ' + r.list.length + " 位，只有你陪談的新朋友，請不要外流</p>");
+      r.list.forEach(x => {
+        const how = x.phone ? '📱 <a href="tel:' + esc(x.phone) + '">' + esc(x.phone) + "</a>"
+          : x.member ? "沒有留電話｜請透過幫他報名的會友 <b>" + esc(x.member) + "</b> 邀請"
+          : '<span style="color:var(--bad);font-weight:700">⚠️ 沒有聯繫方式（請勿透過填表人聯繫）</span>';
+        box.insertAdjacentHTML("beforeend", '<div class="hit"><span class="nm">' + esc(x.name) + '</span><span class="sub">' + how +
+          "</span><span class=\"sub\">茶會：" + esc(x.tea) + "｜" + esc(x.time.slice(5, 16)) + "</span></div>");
+      });
+    }
+  } catch (e) { box.hidden = false; box.innerHTML = '<div class="errbox">網路不通，請稍後再試</div>'; }
+  btn.disabled = false; btn.textContent = "🔄 重新整理我的陪談名單";
+});
 
 function renderMine() { $("mine").innerHTML = ""; mine.forEach(t => { const li = document.createElement("li"); li.textContent = t; $("mine").append(li); }); }
 
