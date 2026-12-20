@@ -302,7 +302,7 @@ function judge(raw, source) {
   const today = hist.find(c => c[1] === s);
   const tag = p.vip ? "⭐ VIP｜" : "", who = p.vip ? p.name : p.name + "（會友）";
   const seat = p.vip ? "\n請帶到 VIP 保留座位" : "";
-  if (today) return show("warn", "🟡 " + tag + who, "今天 " + hhmm(today[2]) + " 已在 " + today[3] + " 報到\n請看有沒有貼紙", p.name);
+  if (today) return show("warn", "🟡 " + tag + who, "今天 " + hhmm(today[2]) + " 已在 " + today[3] + " 報到\n請看手上有沒有印章", p.name);
   const before = hist.find(c => c[1] !== s);
   // 兩場都有報名的人，第二場來是正常的 → 綠燈（2026-12-01 場次改複選）
   if (p.sessions.includes(s)) { record(code, "綠"); return show(p.vip ? "vip" : "ok", "🟢 " + tag + who, (before ? "兩場都有報名，歡迎再來！" : "歡迎！") + seat, p.name); }
