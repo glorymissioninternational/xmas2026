@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1d2420">
 <title>聖誕劇場 掃碼報到</title>
-<link rel="preload" as="image" href="../img/vip-bg.jpg"><link rel="preload" as="image" href="../img/vip-sky.jpg"><!-- 先載好 VIP 背景，第一次掃到 VIP 才不會慢半拍 -->
+<link rel="preload" as="image" href="../img/vip-bg.jpg?v=20261220b"><!-- 先載好 VIP 背景，第一次掃到 VIP 才不會慢半拍 -->
 <!--
   工作人員掃描頁（2026-11-30 第一版；2026-12-05 正式版）
   網址：https://glorymissioninternational.github.io/xmas2026/scan/ （不印在票上，只發給工作人員）
@@ -68,12 +68,12 @@
   #overlay.ok { background: var(--ok); } #overlay.warn { background: var(--warn); color: #2a2000; }
   #overlay.bad { background: var(--bad); } #overlay.member { background: var(--member); }
   /* 2026-12-20 Eamonn：VIP 新朋友換成「耶誕星空糖果框」背景，招待一眼就認得出來（會友維持綠色）。
-     原圖是橫式 1672×941：中間用星空鋪滿（cover），四邊的糖果框和四角冬青用 border-image 依手機長度延伸，
-     任何手機比例都看得到完整的框。之後如果有 1080×2340 直式版，換掉 img/vip-bg.jpg、改成單純 cover 即可 */
-  #overlay.vip { background: #142a5c url("../img/vip-sky.jpg") center / cover no-repeat;   /* vip-sky＝原圖中間的星空（裁掉框），框只由 border-image 畫一次 */
-    border: 56px solid transparent; border-image: url("../img/vip-bg.jpg") 140 round; padding: 8px; }
-  #overlay.vip .big { font-size: 2.2rem; text-shadow: 0 2px 8px rgba(0,0,0,.7); }
+     背景圖是直式 852×1846（9:19.5，跟大多數手機一樣），整張鋪滿畫面（100% 100%），四邊的糖果框一定完整；
+     比較短的手機（9:16）會稍微壓扁一點點。新朋友的黃燈（vipwarn）也用同一張，訊息改放在黃色底條裡，一樣看得出是黃燈 */
+  #overlay.vip, #overlay.vipwarn { background: #142a5c url("../img/vip-bg.jpg?v=20261220b") center / 100% 100% no-repeat; padding: 64px 44px; }
+  #overlay.vip .big, #overlay.vipwarn .big { font-size: 2.2rem; text-shadow: 0 2px 8px rgba(0,0,0,.7); }
   #overlay.vip .msg { color: #fff6d8; text-shadow: 0 2px 6px rgba(0,0,0,.7); }
+  #overlay.vipwarn .msg { background: var(--warn); color: #2a2000; border-radius: 14px; padding: 10px 14px; }
 </style>
 </head>
 <body>
@@ -308,12 +308,12 @@ function judge(raw, source) {
   const today = hist.find(c => c[1] === s);
   const tag = p.vip ? "⭐ VIP｜" : "", who = p.vip ? p.name : p.name + "（會友）";
   const seat = p.vip ? "\n請帶到 VIP 保留座位" : "";
-  if (today) return show("warn", "🟡 " + tag + who, "今天 " + hhmm(today[2]) + " 已在 " + today[3] + " 報到\n請看手上有沒有印章", p.name);
+  if (today) return show(p.vip ? "vipwarn" : "warn", "🟡 " + tag + who, "今天 " + hhmm(today[2]) + " 已在 " + today[3] + " 報到\n請看手上有沒有印章", p.name);
   const before = hist.find(c => c[1] !== s);
   // 兩場都有報名的人，第二場來是正常的 → 綠燈（2026-12-01 場次改複選）
   if (p.sessions.includes(s)) { record(code, "綠"); return show(p.vip ? "vip" : "ok", "🟢 " + tag + who, (before ? "兩場都有報名，歡迎再來！" : "歡迎！") + seat, p.name); }
-  if (before) { record(code, "黃-第2次"); return show("warn", "🟡 " + tag + who, "已於 " + before[1] + " 報到，這是第 2 次入場" + seat, p.name); }
-  record(code, "黃-別場"); show("warn", "🟡 " + tag + who, "原報名 " + p.session + " 場，放行" + seat, p.name);
+  if (before) { record(code, "黃-第2次"); return show(p.vip ? "vipwarn" : "warn", "🟡 " + tag + who, "已於 " + before[1] + " 報到，這是第 2 次入場" + seat, p.name); }
+  record(code, "黃-別場"); show(p.vip ? "vipwarn" : "warn", "🟡 " + tag + who, "原報名 " + p.session + " 場，放行" + seat, p.name);
 }
 
 let busy = false, audioCtx = null;
@@ -322,9 +322,9 @@ function show(level, big, msg, short) {
   $("ov-big").textContent = big; $("ov-msg").textContent = msg;
   $("overlay").className = level; $("overlay").hidden = false;
   if (level === "ok" || level === "member" || level === "vip") { beep(1200, 120); buzz(80); }
-  else if (level === "warn") { beep(800, 120); setTimeout(() => beep(800, 120), 180); buzz([80, 60, 80]); }
+  else if (level === "warn" || level === "vipwarn") { beep(800, 120); setTimeout(() => beep(800, 120), 180); buzz([80, 60, 80]); }
   else { beep(300, 400); buzz(400); }
-  recent.unshift(new Date().toLocaleTimeString("zh-TW", { hour12: false }) + " " + ({ ok: "🟢", warn: "🟡", bad: "🔴", member: "💙", vip: "⭐" }[level]) + " " + short);
+  recent.unshift(new Date().toLocaleTimeString("zh-TW", { hour12: false }) + " " + ({ ok: "🟢", warn: "🟡", bad: "🔴", member: "💙", vip: "⭐", vipwarn: "⭐🟡" }[level]) + " " + short);
   recent.length = Math.min(recent.length, 50);
   setTimeout(() => { $("overlay").hidden = true; busy = false; }, level === "ok" || level === "member" ? 1000 : 1800); // VIP 多停一下，讓工作人員看到要帶座位
   updateStats(); renderLog();
