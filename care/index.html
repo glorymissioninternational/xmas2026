@@ -13,7 +13,7 @@
   - 送出不用等：先存在手機，每 5 秒送回後台（跟掃描頁一樣）
   - 只列新朋友；當天電話只顯示末 4 碼（陪談人員看不到完整號碼）
   - 同名（2026-12-20 晚 Eamonn 修正）：不合併，每一筆各一張卡，標「同名 N 筆」提醒問「是誰幫你報名的？」，點一筆就只記那一筆
-  - 活動後「我的陪談名單」：後台「設定」B8 開放後，只拿得到自己陪談的新朋友（姓名、電話；沒電話時顯示會友填表人或「無聯繫方式」）
+  - 活動後「我的陪談名單」：後台「設定」B8 填截止時間，到了才開放，而且只給「B8 以前已寫進陪談紀錄」的自己陪談的新朋友（分 12/25、12/26 兩區）
 -->
 <style>
   :root { --bg: #f5f6f4; --card: #fff; --fg: #1d2420; --muted: #5d6862; --line: #d9dfda; --navy: #0f2636; --gold: #b8862b;
@@ -97,7 +97,7 @@
     <div id="res" class="res"></div>
     <button id="add" class="add">＋ 名單上找不到，新增一位</button>
     <details class="card">
-      <summary><b>📝 這支手機今天記錄過的</b></summary>
+      <summary><b>📝 這支手機記錄過的</b></summary>
       <ol id="mine"></ol>
     </details>
     <section class="card">
@@ -299,7 +299,7 @@ function commit(noPhone) {
     phone: noPhone ? "" : phone, useRegPhone: !noPhone && useReg && !phone, noPhone: !!noPhone, tea };
   queue.push(rec); save(SKEY.queue, queue);
   if (rec.code) { cared[rec.code] = who; save(SKEY.cared, cared); }
-  mine.unshift(rec.time.slice(11, 16) + " " + name + (isAdd ? "（追加）" : "（" + (cur.person.self ? "本人報名" : "填表人 " + cur.person.filler) + "）") +
+  mine.unshift(rec.time.slice(5, 16).replace("-", "/") + " " + name + (isAdd ? "（追加）" : "（" + (cur.person.self ? "本人報名" : "填表人 " + cur.person.filler) + "）") +
     "｜茶會：" + tea + (noPhone ? "｜不願留電話" : ""));
   mine = mine.slice(0, 80); save(SKEY.mine, mine); renderMine();
   setSync("⏳ 還有 " + queue.length + " 筆待送", true);
@@ -337,14 +337,17 @@ $("mylist-btn").addEventListener("click", async () => {
     else if (!r.list.length) box.innerHTML = '<p class="muted">後台查不到「' + esc(who) + '」陪談的紀錄（名字要跟陪談時登入的一樣）</p>';
     else {
       const rank = x => x.phone ? 0 : x.member ? 1 : 2;
-      r.list.sort((a, b) => rank(a) - rank(b));
-      box.insertAdjacentHTML("beforeend", '<p class="muted" style="margin:0">共 ' + r.list.length + " 位，只有你陪談的新朋友，請不要外流</p>");
+      r.list.sort((a, b) => a.time.localeCompare(b.time)).sort((a, b) => a.day.localeCompare(b.day) || rank(a) - rank(b));
+      box.insertAdjacentHTML("beforeend", '<p class="muted" style="margin:0">共 ' + r.list.length + " 位，只有你陪談的新朋友，請不要外流。<br>開放到 " +
+        esc(r.cutoff) + " 以前寫進後台的紀錄，之後陪談的要等後台再開放</p>");
+      let lastDay = "";
       r.list.forEach(x => {
+        if (x.day !== lastDay) { lastDay = x.day; box.insertAdjacentHTML("beforeend", '<h3 style="margin:10px 0 0;font-size:1.05rem">📅 ' + esc(x.day) + "（" + r.list.filter(y => y.day === x.day).length + " 位）</h3>"); }
         const how = x.phone ? '📱 <a href="tel:' + esc(x.phone) + '">' + esc(x.phone) + "</a>"
           : x.member ? "沒有留電話｜請透過幫他報名的會友 <b>" + esc(x.member) + "</b> 邀請"
           : '<span style="color:var(--bad);font-weight:700">⚠️ 沒有聯繫方式（請勿透過填表人聯繫）</span>';
         box.insertAdjacentHTML("beforeend", '<div class="hit"><span class="nm">' + esc(x.name) + '</span><span class="sub">' + how +
-          "</span><span class=\"sub\">茶會：" + esc(x.tea) + "｜" + esc(x.time.slice(5, 16)) + "</span></div>");
+          "</span><span class=\"sub\">茶會：" + esc(x.tea) + "｜陪談時間 " + esc(x.time.slice(5, 16).replace("-", "/")) + "</span></div>");
       });
     }
   } catch (e) { box.hidden = false; box.innerHTML = '<div class="errbox">網路不通，請稍後再試</div>'; }
