@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f2636">
+<title>聖誕劇場 陪談關懷</title>
+<!--
+  陪談關懷頁（2026-12-20）：決志禱告後，陪談人員記錄新朋友的聯繫方式與 12/27 茶會意願。設計見 2026-12-20_陪談關懷頁設計草稿.md
+  網址：https://glorymissioninternational.github.io/xmas2026/care/ （只給陪談人員，不印出去）
+  - PIN 另一組（試算表「設定」B6），不寫在這個公開網頁裡
+  - 名單一開始就下載到手機，搜尋在手機裡做（打一個字就有結果、不用等網路）
+  - 送出不用等：先存在手機，每 5 秒送回後台（跟掃描頁一樣）
+  - 只列新朋友；電話只顯示末 4 碼；新朋友本人同意才向後台要完整號碼
+  - 同名：問「是誰幫你報名的？」，可選其中一位／兩位都是（合併）／不確定（同名待確認）
+-->
+<style>
+  :root { --bg: #f5f6f4; --card: #fff; --fg: #1d2420; --muted: #5d6862; --line: #d9dfda; --navy: #0f2636; --gold: #b8862b;
+    --accent: #2f5d50; --bad: #c0392b; --warn: #d9a400;
+    --font: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--fg); font: 16px/1.5 var(--font);
+    padding: calc(env(safe-area-inset-top, 0px) + 10px) max(12px, env(safe-area-inset-right, 0px)) 40px max(12px, env(safe-area-inset-left, 0px)); }
+  .wrap { max-width: 560px; margin: 0 auto; display: grid; gap: 12px; }
+  h1 { font-size: 1.2rem; margin: 0; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: grid; gap: 10px; }
+  .muted { color: var(--muted); font-size: .88rem; margin: 0; }
+  label { font-weight: 700; font-size: .95rem; }
+  input { width: 100%; font: inherit; font-size: 1.1rem; padding: 12px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--fg); }
+  button { font: inherit; font-weight: 700; border: 0; border-radius: 12px; padding: 13px; width: 100%; background: var(--accent); color: #fff; cursor: pointer; }
+  button.ghost { background: transparent; color: var(--accent); border: 1.5px solid var(--accent); }
+  button.small { width: auto; padding: 8px 12px; font-size: .9rem; }
+  button:disabled { opacity: .5; }
+  .row { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
+  .top { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
+  .sync { font-size: .85rem; font-weight: 700; padding: 6px 10px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); }
+  .sync.warn { background: #fff4d6; color: #5a4300; border-color: #f0d68a; }
+  .errbox { background: #fde2df; color: #7a1d14; border-radius: 10px; padding: 12px; font-weight: 600; white-space: pre-wrap; }
+  .warnbox { background: #fff4d6; color: #5a4300; border-radius: 10px; padding: 12px; font-weight: 600; }
+  #q { font-size: 1.3rem; padding: 14px; border-color: var(--accent); }
+  .res { display: grid; gap: 8px; }
+  .hit { background: var(--card); border: 1.5px solid var(--line); border-radius: 14px; padding: 12px 14px; text-align: left; color: var(--fg); font-weight: 400; display: grid; gap: 4px; }
+  .hit .nm { font-size: 1.2rem; font-weight: 800; }
+  .hit .sub { font-size: .88rem; color: var(--muted); }
+  .badge { display: inline-block; font-size: .78rem; font-weight: 700; border-radius: 99px; padding: 1px 8px; margin-left: 6px; vertical-align: 2px; }
+  .b-dup { background: #fff4d6; color: #5a4300; } .b-done { background: #e3f1ea; color: #1f6b44; } .b-in { background: #e8eef8; color: #2b4a7a; }
+  .add { background: transparent; color: var(--navy); border: 2px dashed var(--line); }
+  .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 20px); transform: translateX(-50%); background: var(--navy); color: #fff; padding: 12px 18px; border-radius: 12px; font-weight: 700; z-index: 40; max-width: 92vw; text-align: center; }
+  /* 彈出卡片 */
+  .sheet { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: grid; place-items: end center; z-index: 30; }
+  .panel { background: var(--card); width: 100%; max-width: 560px; max-height: 92vh; overflow: auto; border-radius: 20px 20px 0 0; padding: 18px 16px calc(env(safe-area-inset-bottom, 0px) + 22px); display: grid; gap: 12px; }
+  .panel h2 { margin: 0; font-size: 1.3rem; }
+  .src { font-size: .8rem; font-weight: 700; border-radius: 99px; padding: 2px 10px; background: #e8eef8; color: #2b4a7a; margin-left: 6px; vertical-align: 3px; }
+  .src.add-src { background: #fff4d6; color: #5a4300; }
+  .hint { background: #fff4d6; color: #5a4300; border-radius: 10px; padding: 10px 12px; font-size: .92rem; }
+  .opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .opts button { background: var(--bg); color: var(--fg); border: 1.5px solid var(--line); padding: 12px 6px; }
+  .opts button[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .choose { display: grid; gap: 8px; }
+  .choose button { text-align: left; background: var(--bg); color: var(--fg); border: 1.5px solid var(--line); font-weight: 600; }
+  .choose button .sub { display: block; font-weight: 400; font-size: .85rem; color: var(--muted); }
+  .regphone { display: grid; gap: 8px; background: #eef5f1; border-radius: 12px; padding: 10px 12px; }
+  .regphone b { font-size: 1.1rem; }
+  /* 長按 1 秒才算 */
+  .hold { position: relative; overflow: hidden; background: #fff; color: var(--bad); border: 2px solid var(--bad); margin-top: 18px; user-select: none; -webkit-user-select: none; touch-action: none; }
+  .hold .fill { position: absolute; inset: 0; width: 0; background: rgba(192,57,43,.18); }
+  .hold.go .fill { width: 100%; transition: width 1s linear; }
+  .hold span { position: relative; }
+  ol#mine { margin: 0; padding-left: 1.2em; font-size: .88rem; max-height: 200px; overflow: auto; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🙏 聖誕劇場 陪談關懷</h1>
+  <div id="inapp" class="warnbox" hidden>你正在 LINE 裡面開啟。<a id="open-ext"><button type="button" style="margin-top:8px">用手機瀏覽器開啟</button></a></div>
+
+  <!-- 登入 -->
+  <section id="v-login" class="card" hidden>
+    <label for="pin">陪談 PIN</label>
+    <input id="pin" type="password" inputmode="numeric" autocomplete="off">
+    <label for="who">你的名字（陪談人員）</label>
+    <input id="who" type="text" maxlength="12" placeholder="例如：李姊妹">
+    <button id="login">下載名單，開始陪談</button>
+    <div id="login-err" class="errbox" hidden></div>
+  </section>
+
+  <!-- 主畫面 -->
+  <section id="v-main" class="wrap" hidden>
+    <div class="top">
+      <span class="muted" id="me"></span>
+      <span id="sync" class="sync">同步中…</span>
+    </div>
+    <input id="q" type="search" placeholder="🔍 打新朋友名字的任一個字" autocomplete="off">
+    <div id="res" class="res"></div>
+    <button id="add" class="add">＋ 名單上找不到，新增一位</button>
+    <details class="card">
+      <summary><b>📋 我記錄過的</b></summary>
+      <ol id="mine"></ol>
+    </details>
+    <div class="row">
+      <button id="reload" class="ghost small">🔄 重新下載名單</button>
+      <button id="logout" class="ghost small">登出</button>
+    </div>
+    <p class="muted" id="foot"></p>
+  </section>
+</div>
+
+<!-- 同名：請問是誰幫你報名的？ -->
+<div id="s-choose" class="sheet" hidden>
+  <div class="panel">
+    <h2 id="c-title"></h2>
+    <p class="muted" style="margin:0">名單上有同名的人。請問新朋友：<b>「請問是誰幫你報名的？」</b></p>
+    <div id="c-list" class="choose"></div>
+    <button id="c-cancel" class="ghost">返回</button>
+  </div>
+</div>
+
+<!-- 記錄卡片 -->
+<div id="s-rec" class="sheet" hidden>
+  <div class="panel">
+    <h2><span id="r-name"></span><span id="r-src" class="src"></span></h2>
+    <div id="r-namebox" hidden>
+      <label for="r-newname">新朋友的名字</label>
+      <input id="r-newname" type="text" maxlength="20" placeholder="請問怎麼稱呼？">
+    </div>
+
+    <div id="r-self" class="regphone" hidden>
+      <div>報名時留的手機（新朋友本人）：<b id="r-last4"></b></div>
+      <button id="r-usereg" type="button" class="ghost">✅ 新朋友同意，就用這支</button>
+      <button id="r-reveal" type="button" class="ghost small">顯示完整號碼（新朋友同意後才按）</button>
+      <div id="r-full" hidden></div>
+    </div>
+    <div id="r-other" class="hint" hidden></div>
+    <div>
+      <label for="r-phone">📱 新朋友自己的手機</label>
+      <input id="r-phone" type="tel" inputmode="numeric" maxlength="10" placeholder="09xxxxxxxx">
+    </div>
+
+    <div>
+      <label>☕ 12/27 下午茶茶會</label>
+      <div class="opts" id="r-tea">
+        <button type="button" data-v="參加">參加</button>
+        <button type="button" data-v="不參加">不參加</button>
+        <button type="button" data-v="再考慮">再考慮</button>
+      </div>
+    </div>
+    <div id="r-err" class="errbox" hidden></div>
+    <button id="r-save">送出</button>
+    <button id="r-cancel" class="ghost">返回</button>
+
+    <button id="r-nophone" class="hold" type="button"><span class="fill"></span><span>長按 1 秒：新朋友暫時不願意留下電話</span></button>
+  </div>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+
+<script>
+"use strict";
+const API = "https://script.google.com/macros/s/AKfycbyWFiKDy7-UsMV18CU_EULFmCSyoSIG0YePSmfYpiv5psdZDgnP0IDpsiDwehhANtPO/exec";
+const $ = id => document.getElementById(id);
+const SKEY = { pin: "care_pin", who: "care_who", people: "care_people", cared: "care_cared", queue: "care_queue", mine: "care_mine" };
+function load(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
+function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+
+// LINE 內建瀏覽器 → 自動改用手機瀏覽器（line-open-external-browser）
+if (/Line\//i.test(navigator.userAgent)) {
+  const u = new URL(location.href); u.searchParams.set("openExternalBrowser", "1");
+  $("open-ext").href = u.toString(); $("inapp").hidden = false;
+  if (new URLSearchParams(location.search).get("openExternalBrowser") !== "1") location.replace(u.toString());
+}
+
+let pin = load(SKEY.pin, ""), who = load(SKEY.who, "");
+let people = [], cared = load(SKEY.cared, {}), queue = load(SKEY.queue, []), mine = load(SKEY.mine, []);
+// people 每筆：[代碼, 姓名, 場次, 填表人, 手機末4, 是否本人報名, 已報到的場次]
+function setPeople(arr) { people = arr.map(r => ({ code: r[0], name: r[1], session: r[2], filler: r[3], last4: r[4], self: !!r[5], checked: r[6] || "" })); save(SKEY.people, arr); }
+setPeople(load(SKEY.people, []));
+const today = (() => { const d = new Date(Date.now() + 8 * 3600 * 1000); return (d.getUTCMonth() === 11 && d.getUTCDate() === 26) ? "12/26" : "12/25"; })();
+const stamp = () => { const d = new Date(), p = n => String(n).padStart(2, "0"); return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds()); };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+async function api(body) {
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 25000);
+  try {
+    const res = await fetch(API, { method: "POST", body: JSON.stringify(body), signal: ctl.signal });
+    return JSON.parse(await res.text());
+  } finally { clearTimeout(timer); }
+}
+function toast(t) { $("toast").textContent = t; $("toast").hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => $("toast").hidden = true, 2500); }
+
+// ---- 登入／名單 ----
+async function downloadRoster() {
+  const r = await api({ action: "careRoster", pin });
+  if (!r.ok) throw Object.assign(new Error(r.error), { pinError: r.pinError });
+  setPeople(r.people); cared = r.cared; save(SKEY.cared, cared);
+  $("foot").textContent = "名單：新朋友 " + people.length + " 位，" + new Date().toLocaleTimeString("zh-TW", { hour12: false }) + " 更新";
+  search();
+}
+$("login").addEventListener("click", async () => {
+  pin = $("pin").value.trim(); who = $("who").value.trim();
+  if (!pin || !who) return showLoginErr("請輸入 PIN 和你的名字");
+  $("login").disabled = true; $("login").textContent = "下載中…";
+  try { await downloadRoster(); save(SKEY.pin, pin); save(SKEY.who, who); enterMain(); }
+  catch (e) { showLoginErr(e.name === "AbortError" ? "網路太慢，請再試一次" : e.message); }
+  $("login").disabled = false; $("login").textContent = "下載名單，開始陪談";
+});
+function showLoginErr(t) { $("login-err").textContent = t; $("login-err").hidden = false; }
+let syncTimer = null;
+function enterMain() {
+  $("v-login").hidden = true; $("v-main").hidden = false;
+  $("me").textContent = "陪談人員：" + who;
+  renderMine(); search();
+  if (!syncTimer) { syncTimer = setInterval(sync, 5000); setInterval(() => downloadRoster().catch(() => {}), 120000); }
+  sync();
+}
+$("reload").addEventListener("click", async () => { $("reload").disabled = true; try { await downloadRoster(); toast("名單已更新"); } catch (e) { toast("下載失敗：" + e.message); } $("reload").disabled = false; });
+$("logout").addEventListener("click", () => {
+  if (queue.length && !confirm("還有 " + queue.length + " 筆沒有送回後台，登出會不見。確定要登出嗎？")) return;
+  Object.values(SKEY).forEach(k => { try { localStorage.removeItem(k); } catch (e) {} });
+  location.reload();
+});
+
+// ---- 每 5 秒同步 ----
+let syncing = false;
+async function sync() {
+  if (syncing) return; syncing = true;
+  const batch = queue.slice(0, 50);
+  try {
+    const r = await api({ action: "careSave", pin, records: batch });
+    if (!r.ok) { setSync(r.pinError ? "⚠️ PIN 錯誤，請登出重新輸入" : "⚠️ " + r.error, true); syncing = false; return; }
+    queue = queue.slice(batch.length); save(SKEY.queue, queue);
+    cared = Object.assign(r.cared, pendingCared()); save(SKEY.cared, cared);
+    setSync(queue.length ? "⏳ 還有 " + queue.length + " 筆待送" : "✅ 已同步", !!queue.length);
+  } catch (e) { setSync("⚠️ 網路不通，" + queue.length + " 筆先存在手機", true); }
+  syncing = false;
+}
+function pendingCared() { const m = {}; queue.forEach(q => q.codes.forEach(c => { m[c] = q.counselor; })); return m; }
+function setSync(t, warn) { $("sync").textContent = t; $("sync").className = "sync" + (warn ? " warn" : ""); }
+
+// ---- 搜尋：打一個字就在手機裡篩（不用等網路）；同名放在同一張卡片 ----
+$("q").addEventListener("input", search);
+function search() {
+  const q = $("q").value.trim(); $("res").innerHTML = "";
+  if (!q) return;
+  const groups = new Map();
+  people.filter(p => p.name.includes(q)).forEach(p => { if (!groups.has(p.name)) groups.set(p.name, []); groups.get(p.name).push(p); });
+  if (!groups.size) { $("res").innerHTML = '<p class="muted">找不到「' + esc(q) + '」，可能填了暱稱，可以換一個字搜尋，或按下面「新增一位」</p>'; return; }
+  [...groups.values()].slice(0, 40).forEach(list => {
+    const b = document.createElement("button"); b.className = "hit"; b.type = "button";
+    const done = list.map(p => cared[p.code]).filter(Boolean);
+    b.innerHTML = '<span class="nm">' + esc(list[0].name) +
+      (list.length > 1 ? '<span class="badge b-dup">同名 ' + list.length + ' 筆</span>' : "") +
+      (done.length ? '<span class="badge b-done">✔ 已由 ' + esc(done[0]) + ' 陪談</span>' : "") + "</span>" +
+      list.map(p => '<span class="sub">' + esc(p.session) + "｜" + (p.self ? "本人報名" : "填表人 " + esc(p.filler)) + "（…" + esc(p.last4) + "）" +
+        (p.checked.includes(today) ? ' <span class="badge b-in">今天已報到</span>' : "") + "</span>").join("");
+    b.addEventListener("click", () => list.length > 1 ? openChoose(list) : openRec({ people: list, source: "原報名" }));
+    $("res").appendChild(b);
+  });
+}
+
+// ---- 同名：請問是誰幫你報名的？ ----
+function openChoose(list) {
+  $("c-title").textContent = list[0].name + "（同名 " + list.length + " 筆）";
+  $("c-list").innerHTML = "";
+  const add = (html, fn) => { const b = document.createElement("button"); b.type = "button"; b.innerHTML = html; b.addEventListener("click", () => { $("s-choose").hidden = true; fn(); }); $("c-list").appendChild(b); };
+  list.forEach(p => add((p.self ? "自己報名的" : "填表人：" + esc(p.filler)) + '<span class="sub">' + esc(p.session) + "｜手機 …" + esc(p.last4) +
+    (p.checked.includes(today) ? "｜今天已報到" : "") + (cared[p.code] ? "｜已由 " + esc(cared[p.code]) + " 陪談" : "") + "</span>",
+    () => openRec({ people: [p], source: "原報名" })));
+  add("👥 這幾筆都是同一個人<span class=\"sub\">每一筆都會記上決志和茶會</span>", () => openRec({ people: list, source: "原報名（同名合併）" }));
+  add("❓ 不確定<span class=\"sub\">先記下來，事後由同工確認是哪一筆</span>", () => openRec({ people: list, source: "同名待確認" }));
+  $("s-choose").hidden = false;
+}
+$("c-cancel").addEventListener("click", () => { $("s-choose").hidden = true; });
+
+// ---- 記錄卡片 ----
+let cur = null, tea = "", useReg = false;
+function openRec(ctx) {
+  cur = ctx; tea = ""; useReg = false;
+  const isAdd = ctx.source === "追加", one = ctx.people.length === 1 ? ctx.people[0] : null;
+  $("r-name").textContent = isAdd ? "新增一位新朋友" : ctx.people[0].name;
+  $("r-src").textContent = ctx.source; $("r-src").className = "src" + (isAdd || ctx.source === "同名待確認" ? " add-src" : "");
+  $("r-namebox").hidden = !isAdd; $("r-newname").value = "";
+  // 本人報名：只顯示末 4 碼；同意才用這支／才顯示完整號碼。同行者：提醒要另外問（報名時的手機是填表人的）
+  $("r-self").hidden = !(one && one.self);
+  $("r-full").hidden = true; $("r-full").textContent = ""; $("r-reveal").disabled = false;
+  $("r-usereg").textContent = "✅ 新朋友同意，就用這支"; $("r-usereg").setAttribute("aria-pressed", "false");
+  if (one && one.self) $("r-last4").textContent = "…" + one.last4;
+  const other = !isAdd && !(one && one.self);
+  $("r-other").hidden = !other;
+  if (other) $("r-other").textContent = one
+    ? "⚠️ 報名時留的手機是填表人「" + one.filler + "」的，請詢問新朋友本人的手機"
+    : "⚠️ 同名的資料還沒確定是哪一筆，請詢問新朋友本人的手機";
+  $("r-phone").value = "";
+  document.querySelectorAll("#r-tea button").forEach(b => b.setAttribute("aria-pressed", "false"));
+  $("r-err").hidden = true;
+  $("s-rec").hidden = false;
+}
+$("add").addEventListener("click", () => openRec({ people: [], source: "追加" }));
+$("r-cancel").addEventListener("click", () => { $("s-rec").hidden = true; });
+document.querySelectorAll("#r-tea button").forEach(b => b.addEventListener("click", () => {
+  tea = b.dataset.v; document.querySelectorAll("#r-tea button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+}));
+$("r-usereg").addEventListener("click", () => {
+  useReg = !useReg; $("r-usereg").setAttribute("aria-pressed", String(useReg));
+  $("r-usereg").textContent = useReg ? "✅ 已選：用報名時的這支手機（再按一次取消）" : "✅ 新朋友同意，就用這支";
+  $("r-usereg").style.background = useReg ? "#e3f1ea" : "";
+});
+$("r-reveal").addEventListener("click", async () => {
+  $("r-reveal").disabled = true; $("r-reveal").textContent = "讀取中…";
+  try {
+    const r = await api({ action: "careReveal", pin, code: cur.people[0].code });
+    $("r-full").textContent = r.ok ? "完整號碼：" + r.phone : r.error; $("r-full").hidden = false;
+  } catch (e) { $("r-full").textContent = "網路不通，請稍後再試"; $("r-full").hidden = false; $("r-reveal").disabled = false; }
+  $("r-reveal").textContent = "顯示完整號碼（新朋友同意後才按）";
+});
+
+function errRec(t) { $("r-err").textContent = t; $("r-err").hidden = false; }
+function commit(noPhone) {
+  const isAdd = cur.source === "追加";
+  const name = isAdd ? $("r-newname").value.replace(/\s+/g, "") : cur.people[0].name;
+  const phone = $("r-phone").value.replace(/\D/g, "");
+  if (isAdd && !name) return errRec("請填新朋友的名字");
+  if (!tea) return errRec("請先選 12/27 茶會：參加／不參加／再考慮");
+  if (!noPhone && !useReg && !/^09\d{8}$/.test(phone)) return errRec("請填 09 開頭的 10 碼手機；新朋友不想留電話，就長按下面的紅色按鈕");
+  const rec = { time: stamp(), counselor: who, source: cur.source, codes: cur.people.map(p => p.code), name,
+    phone: noPhone ? "" : phone, useRegPhone: !noPhone && useReg && !phone, noPhone: !!noPhone, tea };
+  queue.push(rec); save(SKEY.queue, queue);
+  rec.codes.forEach(c => { cared[c] = who; }); save(SKEY.cared, cared);
+  mine.unshift(rec.time.slice(11, 16) + " " + name + "｜茶會：" + tea + (noPhone ? "｜不願留電話" : "") + "｜" + cur.source);
+  mine = mine.slice(0, 80); save(SKEY.mine, mine); renderMine();
+  setSync("⏳ 還有 " + queue.length + " 筆待送", true);
+  $("s-rec").hidden = true;
+  toast("✅ 已記錄 " + name + "（茶會：" + tea + "）");
+  $("q").value = ""; search(); $("q").focus();
+  setTimeout(sync, 300);
+}
+$("r-save").addEventListener("click", () => commit(false));
+
+// 長按 1 秒：新朋友暫時不願意留下電話（避免誤觸）
+(function () {
+  const btn = $("r-nophone"); let t = null;
+  const start = e => {
+    e.preventDefault();
+    if (!tea) { errRec("請先選 12/27 茶會，再長按這個按鈕"); return; }
+    btn.classList.add("go"); t = setTimeout(() => { btn.classList.remove("go"); try { navigator.vibrate && navigator.vibrate(60); } catch (x) {} commit(true); }, 1000);
+  };
+  const stop = () => { clearTimeout(t); btn.classList.remove("go"); };
+  btn.addEventListener("pointerdown", start);
+  ["pointerup", "pointerleave", "pointercancel"].forEach(ev => btn.addEventListener(ev, stop));
+  btn.addEventListener("contextmenu", e => e.preventDefault());
+})();
+
+function renderMine() { $("mine").innerHTML = ""; mine.forEach(t => { const li = document.createElement("li"); li.textContent = t; $("mine").append(li); }); }
+
+// ---- 開頭 ----
+if (pin && who && people.length) { enterMain(); downloadRoster().catch(() => {}); }
+else { $("v-login").hidden = false; $("who").value = who; }
+</script>
+</body>
+</html>
