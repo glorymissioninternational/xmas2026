@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1d2420">
 <title>聖誕劇場 掃碼報到</title>
-<link rel="preload" as="image" href="../img/vip-bg.jpg"><!-- 先載好 VIP 背景，第一次掃到 VIP 才不會慢半拍 -->
+<link rel="preload" as="image" href="../img/vip-bg.jpg"><link rel="preload" as="image" href="../img/vip-sky.jpg"><!-- 先載好 VIP 背景，第一次掃到 VIP 才不會慢半拍 -->
 <!--
   工作人員掃描頁（2026-11-30 第一版；2026-12-05 正式版）
   網址：https://glorymissioninternational.github.io/xmas2026/scan/ （不印在票上，只發給工作人員）
@@ -70,7 +70,7 @@
   /* 2026-12-20 Eamonn：VIP 新朋友換成「耶誕星空糖果框」背景，招待一眼就認得出來（會友維持綠色）。
      原圖是橫式 1672×941：中間用星空鋪滿（cover），四邊的糖果框和四角冬青用 border-image 依手機長度延伸，
      任何手機比例都看得到完整的框。之後如果有 1080×2340 直式版，換掉 img/vip-bg.jpg、改成單純 cover 即可 */
-  #overlay.vip { background: #142a5c url("../img/vip-bg.jpg") center / cover no-repeat;
+  #overlay.vip { background: #142a5c url("../img/vip-sky.jpg") center / cover no-repeat;   /* vip-sky＝原圖中間的星空（裁掉框），框只由 border-image 畫一次 */
     border: 56px solid transparent; border-image: url("../img/vip-bg.jpg") 140 round; padding: 8px; }
   #overlay.vip .big { font-size: 2.2rem; text-shadow: 0 2px 8px rgba(0,0,0,.7); }
   #overlay.vip .msg { color: #fff6d8; text-shadow: 0 2px 6px rgba(0,0,0,.7); }
