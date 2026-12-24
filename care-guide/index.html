@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>聖誕劇場 陪談關懷 陪談人員教學</title>
+<!--
+  陪談人員一頁教學（2026-12-24）
+  網址：https://glorymissioninternational.github.io/xmas2026/care-guide/ （給陪談人員看，可以傳 LINE，也可以印成 A4）
+  ⚠️ 這頁是公開網頁：PIN 不寫在這裡，由同工口頭告知
+  操作的頁面是 ../care/；那邊的按鈕文字有改，這裡要一起改
+-->
+<style>
+  :root { --bg: #f6f4f0; --card: #fff; --fg: #1d2420; --muted: #5d6862; --line: #e0e3df; --navy: #0f2636; --gold: #b8862b;
+    --ok: #1f8a4c; --warn: #d9a400; --bad: #c0392b; --member: #4f6578;
+    --font: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--fg); font: 16px/1.65 var(--font);
+    padding: calc(env(safe-area-inset-top, 0px) + 12px) max(14px, env(safe-area-inset-right, 0px)) 32px max(14px, env(safe-area-inset-left, 0px)); }
+  .wrap { max-width: 760px; margin: 0 auto; display: grid; gap: 12px; }
+  header { background: var(--navy); color: #f3e7c9; border-radius: 16px; padding: 16px 18px; display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; }
+  header h1 { margin: 0; font-size: 1.3rem; }
+  header p { margin: 4px 0 0; font-size: .9rem; opacity: .9; }
+  #qr { background: #fff; padding: 6px; border-radius: 8px; }
+  #qr canvas, #qr img { display: block; width: 92px; height: 92px; }
+  .qr-cap { font-size: .7rem; text-align: center; margin-top: 2px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+  h2 { margin: 0 0 8px; font-size: 1.08rem; color: var(--navy); }
+  h2 .n { display: inline-grid; place-items: center; width: 1.6em; height: 1.6em; border-radius: 50%; background: var(--gold); color: #fff; font-size: .85rem; margin-right: 6px; vertical-align: 1px; }
+  ol, ul { margin: 0; padding-left: 1.3em; }
+  li { margin: 3px 0; }
+  .url { font-family: Consolas, monospace; background: var(--bg); padding: 2px 6px; border-radius: 6px; word-break: break-all; }
+  .lights { display: grid; gap: 8px; }
+  .light { display: grid; grid-template-columns: 92px 1fr; gap: 10px; align-items: center; border-radius: 12px; padding: 8px 10px; }
+  .light b.tag { display: block; text-align: center; color: #fff; border-radius: 10px; padding: 6px 4px; font-size: .95rem; }
+  .ok b.tag { background: var(--ok); } .vip b.tag { background: linear-gradient(160deg, #1f8a4c, #b8862b); }
+  .warn b.tag { background: var(--warn); color: #2a2000; } .bad b.tag { background: var(--bad); } .mem b.tag { background: var(--member); }
+  .light div { font-size: .95rem; }
+  .todo { background: #fff4d6; color: #5a4300; border-radius: 6px; padding: 0 4px; font-weight: 700; }
+  .tip { background: #eef5f1; border-radius: 10px; padding: 8px 12px; font-size: .92rem; margin-top: 8px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 640px) { .grid2 { grid-template-columns: 1fr; } }
+  footer { text-align: center; color: var(--muted); font-size: .85rem; }
+  /* 印成 A4：縮小字級、不留背景色塊以外的陰影 */
+  @media print {
+    @page { size: A4; margin: 10mm; }
+    body { background: #fff; padding: 0; font-size: 11.5px; line-height: 1.5; }
+    .wrap { gap: 6px; max-width: none; }
+    section { padding: 8px 10px; break-inside: avoid; }
+    header { padding: 10px 12px; }
+    .light { padding: 4px 6px; grid-template-columns: 80px 1fr; }
+    .grid2 { grid-template-columns: 1fr 1fr; gap: 6px; }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+  /* 陪談版另外加的 */
+  .steps { display: grid; gap: 8px; }
+  .step { display: grid; grid-template-columns: 92px 1fr; gap: 10px; align-items: center; border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; }
+  .step b.tag { text-align: center; background: var(--navy); color: #f3e7c9; border-radius: 10px; padding: 6px 4px; font-size: .95rem; }
+  .step div { font-size: .95rem; }
+  .say { color: #7a5512; font-weight: 700; }
+  .stop { background: #fde2df; color: #7a1d14; border-radius: 10px; padding: 8px 12px; margin-top: 8px; font-size: .92rem; }
+  @media print { .step { padding: 4px 6px; grid-template-columns: 80px 1fr; } .steps { gap: 5px; } .tip, .stop { padding: 5px 8px; margin-top: 5px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>🙏 聖誕劇場 陪談關懷｜陪談人員教學</h1>
+      <p>12/25（五）、12/26（六）決志禱告後<br>每位新朋友 4 分鐘以內：關心、禱告、邀請 12/27 茶會</p>
+    </div>
+    <div><div id="qr"></div><div class="qr-cap">掃我開陪談頁</div></div>
+  </header>
+
+  <section>
+    <h2><span class="n">1</span>先登入（坐定後就可以做）</h2>
+    <ol>
+      <li>掃右上角的 QR，或打開 <span class="url">glorymissioninternational.github.io/xmas2026/care/</span><br>從 LINE 點開會自動跳到 Chrome／Safari，沒跳的話按「用手機瀏覽器開啟」</li>
+      <li>輸入<b>陪談 PIN</b>（同工口頭告知，跟掃碼報到的不一樣）</li>
+      <li>填<b>你的名字</b>。兩天請用<b>同一支手機、同一個名字</b>，活動後才找得到自己陪談的名單<br>如果說名字有人用了，加上姓氏或小組，例如「李姊妹-喜樂組」</li>
+      <li>右上角出現「✅ 已同步」就好了，可以先鎖螢幕</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2><span class="n">2</span>陪談時，四步記錄</h2>
+    <div class="steps">
+      <div class="step"><b class="tag">① 找名字</b><div><span class="say">「請問怎麼稱呼你？」</span><br>打名字的<b>任一個字</b>，點他的卡片。<br>
+        ・<b>同名 2 筆</b>：問<span class="say">「是誰幫你報名的？」</span>，點那一位，只點一筆<br>
+        ・<b>找不到</b>（填暱稱、拿紙本票）：按「＋ 名單上找不到，新增一位」</div></div>
+      <div class="step"><b class="tag">② 問手機</b><div><span class="say">「方便留你的手機嗎？我們想邀請你來茶會。」</span><br>
+        ・他自己報名的：畫面只有末 4 碼，他同意就按「✅ 新朋友同意，之後用這支聯繫」<br>
+        ・別人幫他報名的：那支是填表人的，請填<b>他本人的手機</b></div></div>
+      <div class="step"><b class="tag">③ 選茶會</b><div><span class="say">「12/27 下午茶會，想邀請你一起來！」</span><br>選 <b>參加／不參加／再考慮</b></div></div>
+      <div class="step"><b class="tag">④ 送出</b><div>按「送出」，看到「✅ 已記錄」就完成，可以陪談下一位</div></div>
+    </div>
+    <p class="tip">💛 <b>他不想留電話，沒關係，不勉強。</b>先選茶會，再<b>按住</b>最下面的紅色按鈕 1 秒，就會直接記錄（輕點不會有反應）。</p>
+  </section>
+
+  <div class="grid2">
+    <section>
+      <h2><span class="n">3</span>保護新朋友的個資</h2>
+      <ul>
+        <li>不要對新朋友說「我們這裡有你的電話」，<b>請重新問他</b></li>
+        <li>不要說出填表人的電話末碼</li>
+        <li>不要截圖、不要把名單傳到群組</li>
+        <li>PIN 不要傳給別人</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2><span class="n">4</span>活動後：聯繫你陪談的人</h2>
+      <ul>
+        <li>等同工通知開放，用同一個名字登入，按「📞 我的陪談名單」</li>
+        <li><b>有電話</b>：點號碼就能撥打</li>
+        <li><b>寫了會友名字</b>：請那位會友幫忙邀請</li>
+        <li><b>⚠️ 沒有聯繫方式</b>：請<b>不要</b>去找填表人要電話</li>
+      </ul>
+    </section>
+  </div>
+
+  <section>
+    <h2><span class="n">5</span>遇到問題</h2>
+    <ul>
+      <li><b>網路斷了</b>：照常記錄，會先存在手機，網路恢復後自動送出</li>
+      <li><b>離開前</b>：打開陪談頁，等右上角變成「✅ 已同步」再關掉</li>
+      <li><b>記錯了、重複記了</b>：不用重記，告訴同工新朋友的名字和時間，由後台更正</li>
+      <li><b>卡片寫「✔ 已由 ○○ 陪談」</b>：已經有人記錄過，先問一下新朋友，不用再記一次</li>
+    </ul>
+    <p class="stop">🚫 <b>不要按「登出」</b>，也不要用無痕模式：還沒送出的紀錄會不見。</p>
+  </section>
+
+  <footer>GMI大溪榮美教會｜2026 聖誕劇場《你愛的人不愛你》</footer>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+// 印在教學上的 QR：打開陪談關懷頁
+try { new QRCode(document.getElementById("qr"), { text: "https://glorymissioninternational.github.io/xmas2026/care/", width: 184, height: 184, correctLevel: QRCode.CorrectLevel.M }); } catch (e) {}
+</script>
+</body>
+</html>
