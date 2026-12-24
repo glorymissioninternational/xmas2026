@@ -10,7 +10,7 @@
   網址：https://glorymissioninternational.github.io/xmas2026/care/ （只給陪談人員，不印出去）
   - PIN 另一組（試算表「設定」B6），不寫在這個公開網頁裡
   - 名單一開始就下載到手機，搜尋在手機裡做（打一個字就有結果、不用等網路）
-  - 送出不用等：先存在手機，每 5 秒送回後台（跟掃描頁一樣）
+  - 送出不用等：先存在手機，有新紀錄才送回後台，沒收到回覆會自動重送（後台會擋掉重複的）
   - 只列新朋友；當天電話只顯示末 4 碼（陪談人員看不到完整號碼）
   - 同名（2026-12-20 晚 Eamonn 修正）：不合併，每一筆各一張卡，標「同名 N 筆」提醒問「是誰幫你報名的？」，點一筆就只記那一筆
   - 活動後「我的陪談名單」：後台「設定」B8 填截止時間，到了才開放，而且只給「B8 以前已寫進陪談紀錄」的自己陪談的新朋友（分 12/25、12/26 兩區）
@@ -189,7 +189,7 @@ async function downloadRoster(checkName) {
   const r = await api({ action: "careRoster", pin, counselor: who, device });
   if (!r.ok) throw Object.assign(new Error(r.error), { pinError: r.pinError });
   if (checkName && r.nameTaken) throw new Error("「" + who + "」這個名字已經有另一支手機在用了。\n請加上姓氏或小組，例如「" + who + "-喜樂組」，活動後才不會跟別人的陪談名單混在一起");
-  setPeople(r.people); cared = r.cared; save(SKEY.cared, cared);
+  setPeople(r.people); cared = Object.assign(r.cared, pendingCared()); save(SKEY.cared, cared);
   $("foot").textContent = "名單：新朋友 " + people.length + " 位，" + new Date().toLocaleTimeString("zh-TW", { hour12: false }) + " 更新";
   search();
 }
@@ -207,9 +207,24 @@ function enterMain() {
   $("v-login").hidden = true; $("v-main").hidden = false;
   $("me").textContent = "陪談人員：" + who;
   renderMine(); search();
-  if (!syncTimer) { syncTimer = setInterval(sync, 5000); setInterval(() => downloadRoster().catch(() => {}), 120000); }
+  if (!syncTimer) { syncTimer = setInterval(sync, 5000); scheduleRefresh(); }
   sync();
 }
+// 名單每 2～3 分鐘更新一次（每支手機錯開；鎖螢幕、切到別的 App 時不更新）
+let lastRefresh = Date.now();
+async function refreshRoster() {
+  lastRefresh = Date.now();
+  try { await downloadRoster(); } catch (e) { if (e.pinError) setSync("⚠️ PIN 錯誤，請登出重新輸入", true); }
+}
+function scheduleRefresh() {
+  setTimeout(async () => { if (!document.hidden) await refreshRoster(); scheduleRefresh(); }, 120000 + Math.random() * 60000);
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden || !syncTimer) return;
+  sync(true);
+  if (Date.now() - lastRefresh > 60000) { lastRefresh = Date.now(); setTimeout(refreshRoster, Math.random() * 4000); }
+});
+window.addEventListener("online", () => { if (syncTimer) sync(true); });
 $("reload").addEventListener("click", async () => { $("reload").disabled = true; try { await downloadRoster(); toast("名單已更新"); } catch (e) { toast("下載失敗：" + e.message); } $("reload").disabled = false; });
 $("logout").addEventListener("click", () => {
   if (queue.length && !confirm("還有 " + queue.length + " 筆沒有送回後台，登出會不見。確定要登出嗎？")) return;
@@ -218,17 +233,21 @@ $("logout").addEventListener("click", () => {
 });
 
 // ---- 每 5 秒同步 ----
-let syncing = false;
-async function sync() {
-  if (syncing) return; syncing = true;
+// 沒有新紀錄就不連後台（幾十支手機同時開著才不會塞車，2026-12-24）；失敗後隨機等 5～15 秒再送
+let syncing = false, nextTry = 0;
+async function sync(force) {
+  if (syncing) return;
+  if (!queue.length) { if (!/PIN/.test($("sync").textContent)) setSync("✅ 已同步", false); return; }
+  if (force !== true && Date.now() < nextTry) return;
+  syncing = true;
   const batch = queue.slice(0, 50);
   try {
     const r = await api({ action: "careSave", pin, records: batch });
-    if (!r.ok) { setSync(r.pinError ? "⚠️ PIN 錯誤，請登出重新輸入" : "⚠️ " + r.error, true); syncing = false; return; }
+    if (!r.ok) { nextTry = Date.now() + 5000 + Math.random() * 10000; setSync(r.pinError ? "⚠️ PIN 錯誤，請登出重新輸入" : "⏳ 後台忙碌，" + queue.length + " 筆會自動重送", true); syncing = false; return; }
     queue = queue.slice(batch.length); save(SKEY.queue, queue);
     cared = Object.assign(r.cared, pendingCared()); save(SKEY.cared, cared);
     setSync(queue.length ? "⏳ 還有 " + queue.length + " 筆待送" : "✅ 已同步", !!queue.length);
-  } catch (e) { setSync("⚠️ 網路不通，" + queue.length + " 筆先存在手機", true); }
+  } catch (e) { nextTry = Date.now() + 5000 + Math.random() * 10000; setSync("⚠️ 網路不通，" + queue.length + " 筆先存在手機", true); }
   syncing = false;
 }
 function pendingCared() { const m = {}; queue.forEach(q => { if (q.code) m[q.code] = q.counselor; }); return m; }
@@ -327,7 +346,7 @@ $("r-save").addEventListener("click", () => commit(false));
 // ---- 活動後：我的陪談名單（後台「設定」B8 開放後才拿得到；只有自己陪談的）----
 $("mylist-btn").addEventListener("click", async () => {
   const btn = $("mylist-btn"), box = $("mylist");
-  if (queue.length) { await sync(); }
+  if (queue.length) { await sync(true); }
   btn.disabled = true; btn.textContent = "讀取中…";
   try {
     const r = await api({ action: "careMine", pin, counselor: who });
