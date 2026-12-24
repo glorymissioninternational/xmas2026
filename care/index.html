@@ -62,6 +62,7 @@
   .choose { display: grid; gap: 8px; }
   .choose button { text-align: left; background: var(--bg); color: var(--fg); border: 1.5px solid var(--line); font-weight: 600; }
   .choose button .sub { display: block; font-weight: 400; font-size: .85rem; color: var(--muted); }
+  .taken { background: #1f6b44; color: #fff; border-radius: 10px; padding: 12px; font-weight: 700; }
   .regphone { display: grid; gap: 8px; background: #eef5f1; border-radius: 12px; padding: 10px 12px; }
   .regphone b { font-size: 1.1rem; }
   /* 長按 1 秒才算 */
@@ -121,6 +122,7 @@
       <input id="r-newname" type="text" maxlength="20" placeholder="請問怎麼稱呼？">
     </div>
 
+    <div id="r-taken" class="taken" role="status" hidden></div>
     <div id="r-self" class="regphone" hidden>
       <div>報名時留的手機（新朋友本人）：<b id="r-last4"></b></div>
       <button id="r-usereg" type="button" class="ghost">✅ 新朋友同意，之後用這支聯繫</button>
@@ -186,10 +188,11 @@ function toast(t) { $("toast").textContent = t; $("toast").hidden = false; clear
 
 // ---- 登入／名單 ----
 async function downloadRoster(checkName) {
+  const ver = savedVer;
   const r = await api({ action: "careRoster", pin, counselor: who, device });
   if (!r.ok) throw Object.assign(new Error(r.error), { pinError: r.pinError });
   if (checkName && r.nameTaken) throw new Error("「" + who + "」這個名字已經有另一支手機在用了。\n請加上姓氏或小組，例如「" + who + "-喜樂組」，活動後才不會跟別人的陪談名單混在一起");
-  setPeople(r.people); cared = Object.assign(r.cared, pendingCared()); save(SKEY.cared, cared);
+  setPeople(r.people); if (ver === savedVer) setCared(r.cared);
   $("foot").textContent = "名單：新朋友 " + people.length + " 位，" + new Date().toLocaleTimeString("zh-TW", { hour12: false }) + " 更新";
   search();
 }
@@ -207,8 +210,8 @@ function enterMain() {
   $("v-login").hidden = true; $("v-main").hidden = false;
   $("me").textContent = "陪談人員：" + who;
   renderMine(); search();
-  if (!syncTimer) { syncTimer = setInterval(sync, 5000); scheduleRefresh(); }
-  sync();
+  if (!syncTimer) { syncTimer = setInterval(sync, 5000); scheduleRefresh(); schedulePoll(); }
+  sync(); pollCared();
 }
 // 名單每 2～3 分鐘更新一次（每支手機錯開；鎖螢幕、切到別的 App 時不更新）
 let lastRefresh = Date.now();
@@ -221,7 +224,7 @@ function scheduleRefresh() {
 }
 document.addEventListener("visibilitychange", () => {
   if (document.hidden || !syncTimer) return;
-  sync(true);
+  sync(true); pollCared();
   if (Date.now() - lastRefresh > 60000) { lastRefresh = Date.now(); setTimeout(refreshRoster, Math.random() * 4000); }
 });
 window.addEventListener("online", () => { if (syncTimer) sync(true); });
@@ -237,7 +240,7 @@ $("logout").addEventListener("click", () => {
 let syncing = false, nextTry = 0;
 async function sync(force) {
   if (syncing) return;
-  if (!queue.length) { if (!/PIN/.test($("sync").textContent)) setSync("✅ 已同步", false); return; }
+  if (!queue.length) { if (!/PIN/.test($("sync").textContent)) setSync(pollFails >= 2 ? "⚠️ 網路不穩，陪談標記可能不是最新" : "✅ 已同步", pollFails >= 2); return; }
   if (force !== true && Date.now() < nextTry) return;
   syncing = true;
   const batch = queue.slice(0, 50);
@@ -245,10 +248,32 @@ async function sync(force) {
     const r = await api({ action: "careSave", pin, records: batch });
     if (!r.ok) { nextTry = Date.now() + 5000 + Math.random() * 10000; setSync(r.pinError ? "⚠️ PIN 錯誤，請登出重新輸入" : "⏳ 後台忙碌，" + queue.length + " 筆會自動重送", true); syncing = false; return; }
     queue = queue.slice(batch.length); save(SKEY.queue, queue);
-    cared = Object.assign(r.cared, pendingCared()); save(SKEY.cared, cared);
+    savedVer++; setCared(r.cared);
     setSync(queue.length ? "⏳ 還有 " + queue.length + " 筆待送" : "✅ 已同步", !!queue.length);
   } catch (e) { nextTry = Date.now() + 5000 + Math.random() * 10000; setSync("⚠️ 網路不通，" + queue.length + " 筆先存在手機", true); }
   syncing = false;
+}
+// ---- 「已由 ○○ 陪談」即時標記：畫面開著時約每 8～11 秒查一次，點開卡片時立刻再查一次（只讀、不排隊）----
+let savedVer = 0, pollFails = 0;
+async function pollCared() {
+  const ver = savedVer;
+  try {
+    const r = await api({ action: "careCared", pin });
+    if (!r.ok) { if (r.pinError) setSync("⚠️ PIN 錯誤，請登出重新輸入", true); else pollFails++; return; }
+    pollFails = 0;
+    if (ver === savedVer) setCared(r.cared);   // 查詢途中自己剛好送出一筆：這次結果是舊的，等下一次
+  } catch (e) { pollFails++; }
+}
+function schedulePoll() {
+  setTimeout(async () => { if (!document.hidden) await pollCared(); schedulePoll(); }, (pollFails ? 15000 : 8000) + Math.random() * (pollFails ? 10000 : 3000));
+}
+function setCared(map) { cared = Object.assign(map, pendingCared()); save(SKEY.cared, cared); paintCared(); }
+// 只改標記、不重畫整個清單，正在點的卡片才不會跑掉
+function paintCared() {
+  document.querySelectorAll("#res .hit[data-code]").forEach(b => { const c = cared[b.dataset.code], el = b.querySelector(".b-done"); el.hidden = !c; el.textContent = c ? "✔ 已由 " + c + " 陪談" : ""; });
+  const c = cur && cur.person && cared[cur.person.code];
+  $("r-taken").hidden = !c;
+  if (c) $("r-taken").textContent = c === who ? "✔ 你已經記錄過這位新朋友，不用再記一次" : "✔ 已由 " + c + " 陪談並記錄，不用再記一次";
 }
 function pendingCared() { const m = {}; queue.forEach(q => { if (q.code) m[q.code] = q.counselor; }); return m; }
 function setSync(t, warn) { $("sync").textContent = t; $("sync").className = "sync" + (warn ? " warn" : ""); }
@@ -264,15 +289,16 @@ function search() {
   hits.sort((a, b) => a.name.localeCompare(b.name, "zh-Hant") || (b.checked.includes(today) - a.checked.includes(today)));
   if (hits.some(p => count[p.name] > 1)) $("res").insertAdjacentHTML("beforeend", '<p class="hint" style="margin:0">有同名的人：請問新朋友<b>「是誰幫你報名的？」</b>，再點那一位</p>');
   hits.slice(0, 40).forEach(p => {
-    const b = document.createElement("button"); b.className = "hit"; b.type = "button";
+    const b = document.createElement("button"); b.className = "hit"; b.type = "button"; b.dataset.code = p.code;
     b.innerHTML = '<span class="nm">' + esc(p.name) +
       (count[p.name] > 1 ? '<span class="badge b-dup">同名 ' + count[p.name] + ' 筆</span>' : "") +
-      (cared[p.code] ? '<span class="badge b-done">✔ 已由 ' + esc(cared[p.code]) + ' 陪談</span>' : "") + "</span>" +
+      '<span class="badge b-done" hidden></span></span>' +
       '<span class="sub">' + (p.self ? "本人報名" : "填表人 <b>" + esc(p.filler) + "</b>") + "（…" + esc(p.last4) + "）｜" + esc(p.session) +
       (p.checked.includes(today) ? ' <span class="badge b-in">今天已報到</span>' : "") + "</span>";
     b.addEventListener("click", () => openRec({ person: p, source: "原報名" }));
     $("res").appendChild(b);
   });
+  paintCared();
 }
 
 // ---- 記錄卡片 ----
@@ -293,6 +319,7 @@ function openRec(ctx) {
   $("r-phone").value = "";
   document.querySelectorAll("#r-tea button").forEach(b => b.setAttribute("aria-pressed", "false"));
   $("r-err").hidden = true;
+  paintCared(); if (p) pollCared();   // 點開的瞬間再查一次：是不是有人剛陪談過
   $("s-rec").hidden = false;
 }
 $("add").addEventListener("click", () => openRec({ person: null, source: "追加" }));
