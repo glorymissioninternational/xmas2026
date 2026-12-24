@@ -61,7 +61,10 @@
   .step div { font-size: .95rem; }
   .say { color: #7a5512; font-weight: 700; }
   .stop { background: #fde2df; color: #7a1d14; border-radius: 10px; padding: 8px 12px; margin-top: 8px; font-size: .92rem; }
-  @media print { .step { padding: 4px 6px; grid-template-columns: 80px 1fr; } .steps { gap: 5px; } .tip, .stop { padding: 5px 8px; margin-top: 5px; } }
+  .wrap, .steps { grid-template-columns: minmax(0, 1fr); }
+  @media screen and (max-width: 640px) { .step { grid-template-columns: 1fr; gap: 6px; } .step b.tag { justify-self: start; padding: 3px 12px; } }
+  /* 標題等字級用 rem，列印時要連 html 一起縮，才會剛好一頁 */
+  @media print { html { font-size: 12.5px; } body { font-size: 12.5px; } .wrap { padding: 0 1px; } .step { padding: 4px 6px; grid-template-columns: 80px 1fr; } .steps { gap: 5px; } .tip, .stop { padding: 5px 8px; margin-top: 5px; } }
 </style>
 </head>
 <body>
@@ -93,7 +96,7 @@
       <div class="step"><b class="tag">② 問手機</b><div><span class="say">「方便留你的手機嗎？我們想邀請你來茶會。」</span><br>
         ・他自己報名的：畫面只有末 4 碼，他同意就按「✅ 新朋友同意，之後用這支聯繫」<br>
         ・別人幫他報名的：那支是填表人的，請填<b>他本人的手機</b></div></div>
-      <div class="step"><b class="tag">③ 選茶會</b><div><span class="say">「12/27 下午茶會，想邀請你一起來！」</span><br>選 <b>參加／不參加／再考慮</b></div></div>
+      <div class="step"><b class="tag">③ 選茶會</b><div><span class="say">「12/27 下午有茶會，想邀請你一起來！」</span><br>選 <b>參加／不參加／再考慮</b></div></div>
       <div class="step"><b class="tag">④ 送出</b><div>按「送出」，看到「✅ 已記錄」就完成，可以陪談下一位</div></div>
     </div>
     <p class="tip">💛 <b>他不想留電話，沒關係，不勉強。</b>先選茶會，再<b>按住</b>最下面的紅色按鈕 1 秒，就會直接記錄（輕點不會有反應）。</p>
