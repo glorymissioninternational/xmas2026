@@ -66,6 +66,7 @@
   #overlay .big { font-size: 2.6rem; font-weight: 800; line-height: 1.2; }
   #overlay .msg { font-size: 1.3rem; margin-top: 12px; font-weight: 600; }
   #overlay.ok { background: var(--ok); } #overlay.warn { background: var(--warn); color: #2a2000; }
+  #overlay.look { background: #24405c; }
   #overlay.bad { background: var(--bad); } #overlay.member { background: var(--member); }
   /* 2026-12-20 Eamonn：VIP 新朋友換成「耶誕星空糖果框」背景，招待一眼就認得出來（會友維持綠色）。
      背景圖是直式 852×1846（9:19.5，跟大多數手機一樣），整張鋪滿畫面（100% 100%），四邊的糖果框一定完整；
@@ -208,8 +209,8 @@ rebuild();
 const stamp = () => new Date().toTimeString().slice(0, 5);
 const hhmm = s => String(s).slice(0, 5);
 
-async function api(body) {
-  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 25000);
+async function api(body, ms) {
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), ms || 25000);
   try {
     const res = await fetch(API, { method: "POST", body: JSON.stringify(body), signal: ctl.signal });
     return JSON.parse(await res.text());
@@ -250,7 +251,7 @@ function showLoginErr(t) { $("login-err").textContent = t; $("login-err").hidden
 function enterMain() {
   $("v-login").hidden = true; $("v-main").hidden = false;
   updateStats(); renderLog();
-  if (!syncTimer) { syncTimer = setInterval(sync, 5000); rosterTimer = setInterval(() => downloadRoster().catch(() => {}), 120000); }
+  if (!syncTimer) { syncTimer = setInterval(sync, 5000); rosterTimer = setInterval(() => { if (!document.hidden) downloadRoster().catch(() => {}); }, 30000 + Math.random() * 5000);   /* 2026-12-25：2 分鐘 → 約 30 秒 */ }
   sync();
 }
 $("logout").addEventListener("click", () => {
@@ -303,6 +304,7 @@ function judge(raw, source) {
   if (isOtherURL(raw)) return show("bad", "🔴 不是聖誕劇場的 QR", "請出示入場 QR 或實體票", raw.slice(0, 40));
   const code = String(raw).toUpperCase().replace(/[^A-Z0-9]/g, "");
   const p = people.get(code);
+  if (!p && source !== "fresh" && CODE_RE.test(code)) return lookupNow(code);   // 手機名單沒有：可能剛報名，馬上問後台
   if (!p) return show("bad", "🔴 查無此碼", "請到服務台（" + (code || "空白") + "）", code);
   const hist = checks.filter(c => c[0] === code);
   const today = hist.find(c => c[1] === s);
@@ -314,6 +316,21 @@ function judge(raw, source) {
   if (p.sessions.includes(s)) { record(code, "綠"); return show(p.vip ? "vip" : "ok", "🟢 " + tag + who, (before ? "兩場都有報名，歡迎再來！" : "歡迎！") + seat, p.name); }
   if (before) { record(code, "黃-第2次"); return show(p.vip ? "vipwarn" : "warn", "🟡 " + tag + who, "已於 " + before[1] + " 報到，這是第 2 次入場" + seat, p.name); }
   record(code, "黃-別場"); show(p.vip ? "vipwarn" : "warn", "🟡 " + tag + who, "原報名 " + p.session + " 場，放行" + seat, p.name);
+}
+
+// ---- 現場剛報名的人：手機名單還沒有這個代碼 → 立刻向後台要最新名單再判一次（2026-12-25 第一場後加）----
+const CODE_RE = /^[2-9A-HJKMNP-Z]{6}$/;   // 跟後台產生代碼用的字一樣；格式不對的不用問，直接紅燈
+async function lookupNow(code) {
+  if (busy) return;
+  busy = true;
+  $("ov-big").textContent = "🔎 查詢最新名單…"; $("ov-msg").textContent = "可能是剛剛報名的，請等幾秒";
+  $("overlay").className = "look"; $("overlay").hidden = false;
+  let r = null;
+  try { r = await api({ action: "roster", pin }, 10000); } catch (e) {}
+  if (code === lastCode.toUpperCase()) lastAt = Date.now();
+  if (r && r.ok) { setPeople(r.people); return judge(code, "fresh"); }   // 只更新名單；報到紀錄交給每 5 秒的同步，避免蓋掉剛掃的
+  if (r && r.pinError) return show("bad", "🔴 PIN 已經換了", "請登出後用新的 PIN 登入", code);
+  show("bad", "🔴 連不上後台", "還不能確認這張 QR，請再掃一次\n一直不行就到服務台", code);
 }
 
 let busy = false, audioCtx = null;
