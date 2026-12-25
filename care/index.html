@@ -12,7 +12,7 @@
   - 名單一開始就下載到手機，搜尋在手機裡做（打一個字就有結果、不用等網路）
   - 送出不用等：先存在手機，有新紀錄才送回後台，沒收到回覆會自動重送（後台會擋掉重複的）
   - 只列新朋友；當天電話只顯示末 4 碼（陪談人員看不到完整號碼）
-  - 同名（2026-12-20 晚 Eamonn 修正）：不合併，每一筆各一張卡，標「同名 N 筆」提醒問「是誰幫你報名的？」，點一筆就只記那一筆
+  - 同名（2026-12-20 晚 Eamonn 修正）：不合併，每一筆各一張卡，標「同名 N 筆」和填表人（沒重複的只顯示名字，2026-12-25），提醒問「是誰幫你報名的？」，點一筆就只記那一筆
   - 活動後「我的陪談名單」：後台「設定」B8 填截止時間，到了才開放，而且只給「B8 以前已寫進陪談紀錄」的自己陪談的新朋友（分 12/25、12/26 兩區）
 -->
 <style>
@@ -171,7 +171,13 @@ const device = load("care_device", "") || (() => { const d = "D" + Math.random()
 let pin = load(SKEY.pin, ""), who = load(SKEY.who, "");
 let people = [], cared = load(SKEY.cared, {}), queue = load(SKEY.queue, []), mine = load(SKEY.mine, []);
 // people 每筆：[代碼, 姓名, 場次, 填表人, 手機末4, 是否本人報名, 已報到的場次]
-function setPeople(arr) { people = arr.map(r => ({ code: r[0], name: r[1], session: r[2], filler: r[3], last4: r[4], self: !!r[5], checked: r[6] || "" })); save(SKEY.people, arr); }
+function setPeople(arr) { people = arr.map(r => ({ code: r[0], name: r[1], session: r[2], filler: r[3], last4: r[4], self: !!r[5], checked: r[6] || "" }));
+  // 2026-12-25 Eamonn：名字完全相同才顯示是誰填表的（給新朋友認），沒重複就只顯示名字。連填表人都一樣時才加手機末 4 碼
+  const n = {}, nf = {}, k = p => p.name + "|" + p.filler;
+  people.forEach(p => { n[p.name] = (n[p.name] || 0) + 1; nf[k(p)] = (nf[k(p)] || 0) + 1; });
+  people.forEach(p => { p.dup = n[p.name]; p.by = p.dup > 1 ? (p.self ? "本人報名" : "填表人 " + p.filler) + (nf[k(p)] > 1 ? "（…" + p.last4 + "）" : "") : ""; });
+  save(SKEY.people, arr);
+}
 setPeople(load(SKEY.people, []));
 const today = (() => { const d = new Date(Date.now() + 8 * 3600 * 1000); return (d.getUTCMonth() === 11 && d.getUTCDate() === 26) ? "12/26" : "12/25"; })();
 const stamp = () => { const d = new Date(), p = n => String(n).padStart(2, "0"); return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds()); };
@@ -285,16 +291,15 @@ function search() {
   if (!q) return;
   const hits = people.filter(p => p.name.includes(q));
   if (!hits.length) { $("res").innerHTML = '<p class="muted">找不到「' + esc(q) + '」，可能填了暱稱，可以換一個字搜尋，或按下面「新增一位」</p>'; return; }
-  const count = {}; people.forEach(p => { count[p.name] = (count[p.name] || 0) + 1; });
   hits.sort((a, b) => a.name.localeCompare(b.name, "zh-Hant") || (b.checked.includes(today) - a.checked.includes(today)));
-  if (hits.some(p => count[p.name] > 1)) $("res").insertAdjacentHTML("beforeend", '<p class="hint" style="margin:0">有同名的人：請問新朋友<b>「是誰幫你報名的？」</b>，再點那一位</p>');
+  if (hits.some(p => p.dup > 1)) $("res").insertAdjacentHTML("beforeend", '<p class="hint" style="margin:0">有同名的人：請問新朋友<b>「是誰幫你報名的？」</b>，再點那一位（自己報名的點「本人報名」）</p>');
   hits.slice(0, 40).forEach(p => {
     const b = document.createElement("button"); b.className = "hit"; b.type = "button"; b.dataset.code = p.code;
     b.innerHTML = '<span class="nm">' + esc(p.name) +
-      (count[p.name] > 1 ? '<span class="badge b-dup">同名 ' + count[p.name] + ' 筆</span>' : "") +
+      (p.dup > 1 ? '<span class="badge b-dup">同名 ' + p.dup + ' 筆</span>' : "") +
       '<span class="badge b-done" hidden></span></span>' +
-      '<span class="sub">' + (p.self ? "本人報名" : "填表人 <b>" + esc(p.filler) + "</b>") + "（…" + esc(p.last4) + "）｜" + esc(p.session) +
-      (p.checked.includes(today) ? ' <span class="badge b-in">今天已報到</span>' : "") + "</span>";
+      (p.by || p.checked.includes(today) ? '<span class="sub">' + (p.by ? "<b>" + esc(p.by) + "</b>｜" + esc(p.session) : "") +
+      (p.checked.includes(today) ? ' <span class="badge b-in"' + (p.by ? "" : ' style="margin-left:0"') + '>今天已報到</span>' : "") + "</span>" : "");
     b.addEventListener("click", () => openRec({ person: p, source: "原報名" }));
     $("res").appendChild(b);
   });
@@ -307,7 +312,7 @@ function openRec(ctx) {
   cur = ctx; tea = ""; useReg = false;
   const isAdd = ctx.source === "追加", p = ctx.person;
   $("r-name").textContent = isAdd ? "新增一位新朋友" : p.name;
-  $("r-src").textContent = isAdd ? "追加" : (p.self ? "本人報名" : "填表人 " + p.filler);
+  $("r-src").textContent = isAdd ? "追加" : p.by; $("r-src").hidden = !isAdd && !p.by;
   $("r-src").className = "src" + (isAdd ? " add-src" : "");
   $("r-namebox").hidden = !isAdd; $("r-newname").value = "";
   // 本人報名：只顯示末 4 碼，同意才在活動後用這支聯繫。別人幫忙報名：提醒要另外問（報名時的手機是填表人的）
@@ -315,7 +320,7 @@ function openRec(ctx) {
   $("r-usereg").textContent = "✅ 新朋友同意，之後用這支聯繫"; $("r-usereg").setAttribute("aria-pressed", "false"); $("r-usereg").style.background = "";
   if (p && p.self) $("r-last4").textContent = "…" + p.last4;
   $("r-other").hidden = !(p && !p.self);
-  if (p && !p.self) $("r-other").textContent = "⚠️ 報名時留的手機是填表人「" + p.filler + "」的，請詢問新朋友本人的手機";
+  if (p && !p.self) $("r-other").textContent = "⚠️ 報名時留的不是新朋友本人的手機，請詢問新朋友自己的號碼";
   $("r-phone").value = "";
   document.querySelectorAll("#r-tea button").forEach(b => b.setAttribute("aria-pressed", "false"));
   $("r-err").hidden = true;
@@ -345,7 +350,7 @@ function commit(noPhone) {
     phone: noPhone ? "" : phone, useRegPhone: !noPhone && useReg && !phone, noPhone: !!noPhone, tea };
   queue.push(rec); save(SKEY.queue, queue);
   if (rec.code) { cared[rec.code] = who; save(SKEY.cared, cared); }
-  mine.unshift(rec.time.slice(5, 16).replace("-", "/") + " " + name + (isAdd ? "（追加）" : "（" + (cur.person.self ? "本人報名" : "填表人 " + cur.person.filler) + "）") +
+  mine.unshift(rec.time.slice(5, 16).replace("-", "/") + " " + name + (isAdd ? "（追加）" : cur.person.by ? "（" + cur.person.by + "）" : "") +
     "｜茶會：" + tea + (noPhone ? "｜不願留電話" : ""));
   mine = mine.slice(0, 80); save(SKEY.mine, mine); renderMine();
   setSync("⏳ 還有 " + queue.length + " 筆待送", true);
